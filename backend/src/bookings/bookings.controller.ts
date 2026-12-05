@@ -110,6 +110,19 @@ export class BookingsController {
     return this.storageService.sendOrStreamFile(filename, response);
   }
 
+  @Get(':id/download-form')
+  @UseGuards(JwtAuthGuard)
+  async downloadForm(
+    @Param('id') id: string,
+    @CurrentUser() currentUser: { id: string; role: Role },
+    @Res() response: Response,
+  ) {
+    const stream = await this.bookingsService.generateFormPermohonanPdf(id, currentUser);
+    response.setHeader('Content-Type', 'application/pdf');
+    response.setHeader('Content-Disposition', `inline; filename="Form-Permohonan-${id}.pdf"`);
+    stream.pipe(response);
+  }
+
   @Get()
   @UseGuards(JwtAuthGuard)
   async findAll(

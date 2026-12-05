@@ -30,13 +30,17 @@ const nextConfig = {
       },
     ];
   },
-  // Satu pintu: browser cukup buka port 3000. Semua /api/* diteruskan ke
-  // backend NestJS (port 4000) di sisi server, jadi tidak ada CORS browser.
+  // Satu pintu: browser cukup buka port 3000 (di dev) atau port 443 (di hosting).
+  // Request /api/* dan /backend-api/* diteruskan ke backend NestJS (port 4000).
   async rewrites() {
     const backend = process.env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:4000/api';
     return [
       {
         source: '/backend-api/:path*',
+        destination: `${backend}/:path*`,
+      },
+      {
+        source: '/api/:path*',
         destination: `${backend}/:path*`,
       },
     ];

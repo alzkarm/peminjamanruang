@@ -68,6 +68,18 @@ export default function UserDashboardPage() {
   const [expandedGroupIds, setExpandedGroupIds] = useState<string[]>([]);
   const ticketCardRef = useRef<HTMLDivElement>(null);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
+  const [downloadingFormId, setDownloadingFormId] = useState<string | null>(null);
+
+  const handleDownloadForm = async (bookingId: string) => {
+    try {
+      setDownloadingFormId(bookingId);
+      await bookingsApi.downloadForm(bookingId);
+    } catch (err: any) {
+      alert(err.message || 'Gagal mengunduh form permohonan.');
+    } finally {
+      setDownloadingFormId(null);
+    }
+  };
 
   const getTicketVerificationUrl = (booking: Booking) => {
     const code = booking.passToken || booking.bookingCode || booking.id;
@@ -596,10 +608,24 @@ export default function UserDashboardPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-slate-600 dark:text-slate-300">
-                        <span className="flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
-                          <Building2 className="w-4 h-4 text-yarsi-primary dark:text-emerald-400" />
-                          <span>{booking.roomName} (Lt. {booking.floor})</span>
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {booking.rooms && booking.rooms.length > 1 ? (
+                            booking.rooms.map((rm) => (
+                              <span
+                                key={rm.id}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-200 dark:border-emerald-800"
+                              >
+                                <Building2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                                <span>{rm.name} (Lt. {rm.floor})</span>
+                              </span>
+                            ))
+                          ) : (
+                            <span className="flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
+                              <Building2 className="w-4 h-4 text-yarsi-primary dark:text-emerald-400 shrink-0" />
+                              <span>{booking.roomName} (Lt. {booking.floor})</span>
+                            </span>
+                          )}
+                        </div>
 
                         <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
                           <Calendar className="w-4 h-4 text-yarsi-primary dark:text-emerald-400" />
@@ -724,6 +750,21 @@ export default function UserDashboardPage() {
 
                           <button
                             type="button"
+                            disabled={downloadingFormId === booking.id}
+                            onClick={() => handleDownloadForm(booking.id)}
+                            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-700/60 transition-all shadow-xs"
+                            title="Unduh Formulir Permohonan Resmi (PDF)"
+                          >
+                            {downloadingFormId === booking.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            )}
+                            <span>{downloadingFormId === booking.id ? 'Mengunduh...' : 'Unduh Form Permohonan'}</span>
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => setRescheduleTarget(booking)}
                             className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-50 dark:bg-blue-500/10 hover:bg-blue-100 dark:hover:bg-blue-500/20 text-blue-700 dark:text-blue-400 font-bold text-xs border border-blue-200 dark:border-blue-500/30 transition-colors"
                           >
@@ -757,6 +798,20 @@ export default function UserDashboardPage() {
                           )}
                           <button
                             type="button"
+                            disabled={downloadingFormId === booking.id}
+                            onClick={() => handleDownloadForm(booking.id)}
+                            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-700/60 transition-all shadow-xs"
+                            title="Unduh Formulir Permohonan Resmi (PDF)"
+                          >
+                            {downloadingFormId === booking.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            )}
+                            <span>{downloadingFormId === booking.id ? 'Mengunduh...' : 'Unduh Form Permohonan'}</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setSelectedTicket(booking)}
                             className="w-full text-center text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                           >
@@ -772,6 +827,21 @@ export default function UserDashboardPage() {
                           >
                             <FileText className="w-4 h-4" />
                             <span>Detail Pengajuan</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={downloadingFormId === booking.id}
+                            onClick={() => handleDownloadForm(booking.id)}
+                            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/50 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-700/60 transition-all shadow-xs"
+                            title="Unduh Formulir Permohonan Resmi (PDF)"
+                          >
+                            {downloadingFormId === booking.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            )}
+                            <span>{downloadingFormId === booking.id ? 'Mengunduh...' : 'Unduh Form Permohonan'}</span>
                           </button>
 
                           {booking.status === 'PENDING' && (
@@ -875,9 +945,19 @@ export default function UserDashboardPage() {
                   <h4 className="text-sm font-bold text-slate-900 mt-1 line-clamp-2">
                     {selectedTicket.title}
                   </h4>
-                  <p className="text-xs text-slate-600 font-medium">
-                    {selectedTicket.roomName}
-                  </p>
+                  {selectedTicket.rooms && selectedTicket.rooms.length > 1 ? (
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {selectedTicket.rooms.map((rm) => (
+                        <span key={rm.id} className="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                          {rm.name} (Lt. {rm.floor})
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-600 font-medium">
+                      {selectedTicket.roomName}
+                    </p>
+                  )}
                   <p className="text-[11px] font-mono text-slate-500 font-semibold">
                     {selectedTicket.passToken ? `Pass ID: ${selectedTicket.passToken}` : `Token: ${selectedTicket.qrCodeToken}`}
                   </p>
@@ -953,14 +1033,38 @@ export default function UserDashboardPage() {
                 <span>{isDownloading ? 'Menyimpan Gambar...' : 'Unduh E-Ticket (Gambar)'}</span>
               </button>
 
+              <button
+                type="button"
+                onClick={() => handleDownloadForm(selectedTicket.id)}
+                disabled={downloadingFormId === selectedTicket.id}
+                className="py-2.5 px-4 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-500/30 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-xs"
+                title="Unduh Formulir Permohonan Resmi (PDF)"
+              >
+                {downloadingFormId === selectedTicket.id ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                )}
+                <span>{downloadingFormId === selectedTicket.id ? 'Mengunduh Form...' : 'Unduh Form Permohonan (PDF)'}</span>
+              </button>
+
+              <Link
+                href={`/peminjaman-saya/${selectedTicket.id}`}
+                className="py-2.5 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                title="Buka Halaman Detail Peminjaman"
+              >
+                <FileText className="w-4 h-4 text-slate-600 dark:text-slate-400" />
+                <span>Halaman Detail</span>
+              </Link>
+
               <a
                 href={getTicketVerificationUrl(selectedTicket)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="py-2.5 px-4 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-500/30 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                className="py-2.5 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                 title="Buka Halaman Bukti Verifikasi Resmi"
               >
-                <ExternalLink className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <ExternalLink className="w-4 h-4 text-slate-600 dark:text-slate-400" />
                 <span>Uji Scan QR</span>
               </a>
 

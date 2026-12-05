@@ -79,6 +79,15 @@ export class BookingsService {
           finalNotes.toLowerCase().includes('pengulangan rutin')));
     const bulkGroupId = isRecurring ? `bulk-recur-${Date.now()}-${randomUUID().slice(0, 8)}` : null;
 
+    const rawRoomIds = (dto.roomIds && dto.roomIds.length > 0)
+      ? dto.roomIds
+      : (dto.roomId ? [dto.roomId] : []);
+    const cleanRoomIds = Array.from(new Set(rawRoomIds.filter(Boolean)));
+    if (cleanRoomIds.length === 0) {
+      throw new BadRequestException('Minimal satu ruangan harus dipilih.');
+    }
+    const primaryRoomId = cleanRoomIds[0];
+
     return this.scheduling.inSerializableTransaction(async (tx) => {
       let firstBooking: any = null;
 
@@ -98,18 +107,24 @@ export class BookingsService {
           sessionEnd = baseEnd;
         }
 
-        const { room } = await this.scheduling.assertAvailable(
-          dto.roomId,
-          sessionStart,
-          sessionEnd,
-          undefined,
-          tx,
-        );
+        // Validasi ketersediaan terhadap SETIAP ruangan yang dipilih (multi-room conflict check)
+        for (const rid of cleanRoomIds) {
+          await this.scheduling.assertAvailable(
+            rid,
+            sessionStart,
+            sessionEnd,
+            undefined,
+            tx,
+          );
+        }
 
         const newBooking = await tx.booking.create({
           data: {
             userId,
-            roomId: dto.roomId,
+            roomId: primaryRoomId,
+            rooms: {
+              connect: cleanRoomIds.map((id) => ({ id })),
+            },
             title: dto.title,
             activityType: dto.activityType,
             startTime: sessionStart,
@@ -131,6 +146,7 @@ export class BookingsService {
           },
           include: {
             room: { include: { floor: true } },
+            rooms: { include: { floor: true } },
             user: { select: { id: true, fullName: true, username: true, unitName: true, role: true } },
             logistik: true,
           },
@@ -155,7 +171,7 @@ export class BookingsService {
       if (firstBooking) {
         await this.notifications.notifyNewSubmission(tx, firstBooking.id, firstBooking.title, requesterName);
       }
-      this.logger.log(`Created atomic booking(s) in room ${dto.roomId} by user ${userId} (${dates.length} session(s))`);
+      this.logger.log(`Created atomic booking(s) in room(s) [${cleanRoomIds.join(', ')}] by user ${userId} (${dates.length} session(s))`);
       return firstBooking;
     });
   }
@@ -184,6 +200,17 @@ export class BookingsService {
       const notes = (dto.notes || dto.catatan || '').trim();
       const userRole = currentUser.role as Role;
       const isAdmin = userRole === Role.ADMIN || userRole === Role.SUPERADMIN;
+
+      // Cegah mutasi pada booking berstatus terminal
+      if (currentStatus === BookingStatus.CANCELED) {
+        throw new BadRequestException('Peminjaman ini sudah dibatalkan sebelumnya dan tidak dapat diubah lagi.');
+      }
+      if (currentStatus === BookingStatus.EXPIRED) {
+        throw new BadRequestException('Peminjaman ini telah kedaluwarsa dan tidak dapat diubah lagi.');
+      }
+      if (currentStatus === BookingStatus.NO_SHOW) {
+        throw new BadRequestException('Peminjaman ini telah ditandai tidak hadir (No-Show).');
+      }
 
       // Validation for Catatan Wajib when returning or rejecting
       if (targetStatus === BookingStatus.REJECTED || targetStatus === BookingStatus.RETURNED) {
@@ -290,6 +317,7 @@ export class BookingsService {
                 rescheduleStartTime: null,
                 rescheduleEndTime: null,
                 rescheduleRoomId: null,
+                rescheduleReason: null,
               }
             : {};
 
@@ -516,7 +544,12 @@ export class BookingsService {
     return this.prisma.booking.findMany({
       where: {
         ...(status ? { status: status as PrismaBookingStatus } : {}),
-        ...(roomId ? { roomId } : {}),
+        ...(roomId ? {
+          OR: [
+            { roomId },
+            { rooms: { some: { id: roomId } } },
+          ],
+        } : {}),
         ...(effectiveUserId ? { userId: effectiveUserId } : {}),
         ...(startDate || endDate
           ? {
@@ -530,6 +563,7 @@ export class BookingsService {
       },
       include: {
         room: { include: { floor: true } },
+        rooms: { include: { floor: true } },
         user: { select: { id: true, fullName: true, username: true, unitName: true, role: true } },
         logistik: true,
         approvalLogs: {
@@ -551,6 +585,7 @@ export class BookingsService {
       where: { id },
       include: {
         room: { include: { floor: true } },
+        rooms: { include: { floor: true } },
         user: { select: { id: true, fullName: true, username: true, unitName: true, email: true, role: true } },
         logistik: true,
         approvalLogs: {
@@ -573,6 +608,44 @@ export class BookingsService {
     }
 
     return booking;
+  }
+
+  /**
+   * Generates official PDF application form with letterhead and verification audit trail (Task 35 & Task 38)
+   * Dapat diunduh oleh Admin, Superadmin, maupun Pemohon sendiri.
+   */
+  async generateFormPermohonanPdf(
+    bookingId: string,
+    currentUser?: { id: string; role: string },
+  ) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        room: { include: { floor: true } },
+        rooms: { include: { floor: true } },
+        user: { select: { id: true, fullName: true, username: true, unitName: true, email: true, role: true } },
+        logistik: true,
+        approvalLogs: {
+          include: { approver: { select: { id: true, fullName: true, role: true, unitName: true } } },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+
+    if (!booking) {
+      throw new NotFoundException(`Peminjaman dengan ID '${bookingId}' tidak ditemukan.`);
+    }
+
+    if (currentUser) {
+      const roleStr = String(currentUser.role).toUpperCase();
+      const isAdmin = roleStr === Role.ADMIN || roleStr === Role.SUPERADMIN;
+      if (booking.userId !== currentUser.id && !isAdmin) {
+        throw new ForbiddenException('Anda tidak berhak mengunduh formulir permohonan ini.');
+      }
+    }
+
+    const { generateBookingFormPdf } = await import('../reports/form-permohonan-pdf');
+    return generateBookingFormPdf(booking as any);
   }
 
   async getAttachmentForUser(
@@ -651,7 +724,7 @@ export class BookingsService {
       } else if (isShortUuid) {
         try {
           const matchedRows: any[] = await this.prisma.$queryRaw`
-            SELECT id FROM bookings WHERE id::text ILIKE ${cleanPrefix + '-%'} ORDER BY "createdAt" DESC LIMIT 1
+            SELECT id FROM bookings WHERE id LIKE ${cleanPrefix + '-%'} ORDER BY createdAt DESC LIMIT 1
           `;
           if (matchedRows && matchedRows.length > 0) {
             booking = await this.prisma.booking.findUnique({
@@ -727,7 +800,7 @@ export class BookingsService {
       isValid: booking.status === 'APPROVED',
       approvedAt: approvalLog?.createdAt || (booking.status === 'APPROVED' ? booking.updatedAt : null),
       approvedBy: approvalLog?.approver?.fullName || 'Biro LPF & Pimpinan Universitas YARSI',
-      additionalFacilities: booking.additionalFacilities || [],
+      additionalFacilities: (booking.additionalFacilities as string[]) || [],
       logistik: booking.logistik || [],
       notes: booking.notes,
       estimatedAttendees: booking.estimatedAttendees,
@@ -915,6 +988,16 @@ export class BookingsService {
             notes: 'Status otomatis diubah menjadi KADALUWARSA (Expired) oleh sistem karena melewati batas toleransi waktu tanpa tindak lanjut.',
           },
         });
+
+        await this.notifications.notifyBookingStatus(
+          this.prisma,
+          b.userId,
+          b.id,
+          b.title,
+          PrismaBookingStatus.EXPIRED,
+          'Sistem SIPERU',
+        ).catch(() => undefined);
+
         cleanedCount++;
       } catch (err: any) {
         this.logger.warn(`Failed to expire booking ${b.id}: ${err.message}`);
@@ -926,6 +1009,19 @@ export class BookingsService {
       cleanedCount,
       message: `Berhasil melepaskan ${cleanedCount} jadwal booking yang kadaluwarsa.`,
     };
+  }
+
+  /**
+   * Cron Scheduler Otomatis Pembersihan Booking Menggantung
+   * Dijalankan setiap 30 menit
+   */
+  @Cron('0 */30 * * * *')
+  async handleCronCleanupExpired() {
+    try {
+      await this.cleanupExpiredBookings();
+    } catch (err: any) {
+      this.logger.error(`[CRON] Gagal auto-cleanup booking kadaluwarsa: ${err.message}`);
+    }
   }
 
   private getQuickActionSecret(): string {
@@ -1143,6 +1239,7 @@ export class BookingsService {
               rescheduleStartTime: null,
               rescheduleEndTime: null,
               rescheduleRoomId: null,
+              rescheduleReason: null,
             }
           : {};
 
@@ -1217,12 +1314,14 @@ export class BookingsService {
       );
     }
 
-    const [startH, startM] = dto.newStartTime.split(':').map(Number);
-    const [endH, endM] = dto.newEndTime.split(':').map(Number);
-    const [y, m, d] = dto.newDate.split('-').map(Number);
+    const cleanStartTime = dto.newStartTime.trim().length === 5 ? dto.newStartTime.trim() : dto.newStartTime.trim().padStart(5, '0');
+    const cleanEndTime = dto.newEndTime.trim().length === 5 ? dto.newEndTime.trim() : dto.newEndTime.trim().padStart(5, '0');
+    const newStart = new Date(`${dto.newDate}T${cleanStartTime}:00+07:00`);
+    const newEnd = new Date(`${dto.newDate}T${cleanEndTime}:00+07:00`);
 
-    const newStart = new Date(y, m - 1, d, startH, startM, 0);
-    const newEnd = new Date(y, m - 1, d, endH, endM, 0);
+    if (Number.isNaN(newStart.getTime()) || Number.isNaN(newEnd.getTime())) {
+      throw new BadRequestException('Format tanggal atau jam jadwal baru tidak valid.');
+    }
 
     if (newStart >= newEnd) {
       throw new BadRequestException('Jam mulai baru harus lebih awal dari jam selesai.');
@@ -1248,8 +1347,24 @@ export class BookingsService {
       );
     }
 
-    const oldDateStr = booking.startTime.toISOString().split('T')[0];
-    const oldScheduleStr = `${oldDateStr} (${booking.startTime.toTimeString().slice(0, 5)} - ${booking.endTime.toTimeString().slice(0, 5)} WIB)`;
+    const formatTimeWib = (d: Date) =>
+      new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(d).replace('.', ':');
+
+    const formatDateWib = (d: Date) =>
+      new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(d).split('/').reverse().join('-');
+
+    const oldDateStr = formatDateWib(booking.startTime);
+    const oldScheduleStr = `${oldDateStr} (${formatTimeWib(booking.startTime)} - ${formatTimeWib(booking.endTime)} WIB)`;
 
     const updated = await (this.prisma.booking as any).update({
       where: { id: booking.id },
@@ -1439,6 +1554,17 @@ export class BookingsService {
             notes: 'Status otomatis diubah menjadi NO_SHOW karena tidak melakukan check-in setelah 45 menit jadwal dimulai.',
           },
         });
+
+        await this.notifications.notifyBookingStatus(
+          this.prisma,
+          b.userId,
+          b.id,
+          b.title,
+          PrismaBookingStatus.NO_SHOW,
+          'Sistem SIPERU',
+          'Peminjaman ditandai No-Show karena tidak melakukan check-in kehadiran setelah 45 menit jadwal dimulai.',
+        ).catch(() => undefined);
+
         detectedCount++;
 
           const sixMonthsAgo = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);

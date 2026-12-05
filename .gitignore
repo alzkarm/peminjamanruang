@@ -13,6 +13,9 @@ backend/dist/
 *.tsbuildinfo
 backend/prisma/dev.db
 backend/prisma/dev.db-journal
+*.sql
+*.dump
+
 
 # Uploads
 backend/uploads/*

@@ -24,11 +24,13 @@ import {
 } from './types';
 
 const API_BASE_URL =
-  // Di browser: lewat rewrite Next.js satu pintu (port 3000 -> backend 4000),
-  // jadi tidak kena CORS dan cukup buka satu port. Di SSR: pakai env/absolut.
+  // Di browser: lewat reverse proxy satu pintu (port 443 di hosting, atau rewrite port 3000 di dev),
+  // dibedakan lewat path URL '/api' sehingga frontend & backend menyatu di port 443 tanpa CORS.
   (typeof window !== 'undefined'
-    ? '/backend-api'
-    : process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api');
+    ? '/api'
+    : process.env.BACKEND_INTERNAL_URL ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      'http://127.0.0.1:4000/api');
 
 const TOKEN_STORAGE_KEY = 'siperu_yarsi_auth_token';
 
@@ -291,9 +293,12 @@ export function mapBackendBookingToFrontend(b: any): Booking {
     (l: ApprovalLogEntry) => l.toStatus === 'REJECTED' || l.toStatus === 'RETURNED'
   );
 
-  const roomName = b.room?.name || 'Ruangan Kampus';
-  const floorNumber = b.room?.floor?.level ?? 1;
-  const buildingName = '';
+  const roomList = Array.isArray(b.rooms) && b.rooms.length > 0 ? b.rooms : (b.room ? [b.room] : []);
+  const roomName = roomList.length > 1
+    ? roomList.map((r: any) => r.name).join(', ')
+    : (b.room?.name || (roomList[0]?.name) || 'Ruangan Kampus');
+  const floorNumber = b.room?.floor?.level ?? (roomList[0]?.floor?.level ?? 1);
+  const buildingName = b.room?.building ?? (roomList[0]?.building ?? '');
 
   const rawName = String(b.user?.role ?? '');
   const rawUp = rawName.toUpperCase();
@@ -338,10 +343,22 @@ export function mapBackendBookingToFrontend(b: any): Booking {
   return {
     id: b.id,
     bookingCode: `YARSI-BK-${b.id.slice(0, 8).toUpperCase()}`,
-    roomId: b.roomId,
+    roomId: b.roomId || roomList[0]?.id || '',
     roomName,
     building: buildingName,
     floor: floorNumber,
+    roomIds: roomList.map((r: any) => r.id),
+    rooms: roomList.map((r: any) => ({
+      id: r.id,
+      name: r.name,
+      code: r.code,
+      building: r.building || '',
+      floorId: r.floorId || 1,
+      capacity: r.capacity || 50,
+      isSpecialRoom: r.isSpecialRoom || false,
+      isActive: r.isActive ?? true,
+      floor: r.floor?.level ?? 1,
+    })),
     userId: b.userId,
     userName: b.user?.fullName || 'Civitas YARSI',
     userEmail: b.user?.email || `${b.user?.username || 'user'}@yarsi.ac.id`,
@@ -514,7 +531,14 @@ export const authApi = {
 };
 
 export const roomsApi = {
-  async getAll(query?: { isSpecialRoom?: boolean; floorId?: number; search?: string }): Promise<Room[]> {
+  async getAll(query?: {
+    isSpecialRoom?: boolean;
+    floorId?: number;
+    search?: string;
+    startTime?: string;
+    endTime?: string;
+    dates?: string;
+  }): Promise<Room[]> {
     const params = new URLSearchParams();
     if (query?.isSpecialRoom !== undefined) {
       params.append('isSpecialRoom', String(query.isSpecialRoom));
@@ -524,6 +548,15 @@ export const roomsApi = {
     }
     if (query?.search) {
       params.append('search', query.search);
+    }
+    if (query?.startTime) {
+      params.append('startTime', query.startTime);
+    }
+    if (query?.endTime) {
+      params.append('endTime', query.endTime);
+    }
+    if (query?.dates) {
+      params.append('dates', query.dates);
     }
     const endpoint = `/rooms${params.toString() ? `?${params.toString()}` : ''}`;
     const data = await request<any[]>(endpoint);
@@ -720,6 +753,30 @@ export const bookingsApi = {
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
   },
 
+  async downloadForm(id: string): Promise<void> {
+    const token = getAuthToken();
+    const response = await fetch(`${API_BASE_URL}/bookings/${id}/download-form`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      let errorMsg = 'Form permohonan tidak dapat diunduh.';
+      try {
+        const errJson = await response.json();
+        if (errJson.message) errorMsg = errJson.message;
+      } catch {}
+      throw new ApiError(errorMsg, response.status);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Form-Permohonan-${id}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  },
+
   async getAll(query?: {
     status?: string;
     roomId?: string;
@@ -746,7 +803,8 @@ export const bookingsApi = {
 
   async create(
     payload: {
-      roomId: string;
+      roomId?: string;
+      roomIds?: string[];
       title: string;
       activityType: string;
       startTime: string; // ISO 8601 UTC string
@@ -761,9 +819,13 @@ export const bookingsApi = {
     },
     fileAttachment?: File
   ): Promise<Booking> {
+    const primaryRoomId = payload.roomId || (payload.roomIds && payload.roomIds[0]) || '';
+    const roomIds = payload.roomIds && payload.roomIds.length > 0 ? payload.roomIds : (primaryRoomId ? [primaryRoomId] : []);
+
     if (fileAttachment) {
       const formData = new FormData();
-      formData.append('roomId', payload.roomId);
+      formData.append('roomId', primaryRoomId);
+      formData.append('roomIds', JSON.stringify(roomIds));
       formData.append('title', payload.title);
       formData.append('activityType', payload.activityType);
       formData.append('startTime', payload.startTime);
@@ -793,7 +855,11 @@ export const bookingsApi = {
 
     const res = await request<any>('/bookings', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...payload,
+        roomId: primaryRoomId,
+        roomIds,
+      }),
     });
     return mapBackendBookingToFrontend(res);
   },

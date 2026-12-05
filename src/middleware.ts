@@ -103,11 +103,7 @@ export function middleware(request: NextRequest) {
 
     // Jika akun berstatus admin/superadmin -> redirect ke panel verifikasi admin
     if (isManagerialRole(role)) {
-      const targetAdmin =
-        role.toLowerCase() === 'admin_yayasan' || role.toLowerCase() === 'yayasan'
-          ? '/admin/approvals/yayasan'
-          : '/admin/approvals';
-      return NextResponse.redirect(new URL(targetAdmin, request.url));
+      return NextResponse.redirect(new URL('/admin/approvals', request.url));
     }
   }
 

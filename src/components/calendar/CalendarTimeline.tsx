@@ -680,12 +680,12 @@ export function CalendarTimeline({
           </div>
         </div>
 
-        {/* Right: View Mode Toggle: Google Calendar Segmented Style */}
-        <div className="flex items-center bg-slate-100 p-1 rounded-full border border-slate-200 text-xs font-semibold dark:bg-slate-800 dark:border-slate-700">
+        {/* Right: View Mode Toggle: Google Calendar Segmented Style (Compacted) */}
+        <div className="flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200 text-xs font-semibold dark:bg-slate-800 dark:border-slate-700">
           <button
             type="button"
             onClick={() => setViewMode('day')}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full transition-all duration-150 ${activeViewMode === 'day'
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full transition-all duration-150 ${activeViewMode === 'day'
               ? 'bg-emerald-700 text-white shadow-xs font-bold'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-slate-300 dark:hover:text-slate-100 dark:hover:bg-slate-700/60'
               }`}
@@ -696,7 +696,7 @@ export function CalendarTimeline({
           <button
             type="button"
             onClick={() => setViewMode('week')}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full transition-all duration-150 ${activeViewMode === 'week'
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full transition-all duration-150 ${activeViewMode === 'week'
               ? 'bg-emerald-700 text-white shadow-xs font-bold'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-slate-300 dark:hover:text-slate-100 dark:hover:bg-slate-700/60'
               }`}
@@ -707,7 +707,7 @@ export function CalendarTimeline({
           <button
             type="button"
             onClick={() => setViewMode('month')}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full transition-all duration-150 ${activeViewMode === 'month'
+            className={`flex items-center gap-1.5 px-3 py-1 rounded-full transition-all duration-150 ${activeViewMode === 'month'
               ? 'bg-emerald-700 text-white shadow-xs font-bold'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-slate-300 dark:hover:text-slate-100 dark:hover:bg-slate-700/60'
               }`}
@@ -732,8 +732,8 @@ export function CalendarTimeline({
         </div>
       )}
 
-      {/* Interactive Legend & Filter Toggles */}
-      <div className="flex flex-wrap items-center gap-2 px-1 text-xs">
+      {/* Interactive Legend & Filter Toggles (Compacted) */}
+      <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs">
         <span className="font-bold text-slate-700 mr-1 flex items-center gap-1 dark:text-slate-300">
           <span>Keterangan & Filter:</span>
         </span>
@@ -742,13 +742,13 @@ export function CalendarTimeline({
         <button
           type="button"
           onClick={() => toggleStatus('approved')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all shadow-2xs border cursor-pointer ${filterStatuses.approved
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shadow-2xs border cursor-pointer ${filterStatuses.approved
             ? 'bg-emerald-50 border-emerald-300 text-emerald-900 ring-1 ring-emerald-500/30 dark:bg-emerald-500/10 dark:border-emerald-500/40 dark:text-emerald-200'
             : 'bg-slate-100 border-slate-200 text-slate-400 opacity-60 dark:bg-slate-800 dark:border-slate-700'
             }`}
           title={filterStatuses.approved ? 'Status aktif. Klik untuk sembunyikan.' : 'Status nonaktif. Klik untuk tampilkan.'}
         >
-          <span className={`w-3 h-3 rounded-full inline-block ${filterStatuses.approved ? 'bg-emerald-600' : 'bg-slate-300'}`} />
+          <span className={`w-2.5 h-2.5 rounded-full inline-block ${filterStatuses.approved ? 'bg-emerald-600' : 'bg-slate-300'}`} />
           <span>Disetujui / terjadwal</span>
           {filterStatuses.approved && <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.2 rounded-full dark:text-emerald-300 dark:bg-emerald-500/15">✓ Aktif</span>}
         </button>
@@ -757,13 +757,13 @@ export function CalendarTimeline({
         <button
           type="button"
           onClick={() => toggleStatus('pending')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all shadow-2xs border cursor-pointer ${filterStatuses.pending
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shadow-2xs border cursor-pointer ${filterStatuses.pending
             ? 'bg-amber-50 border-amber-300 text-amber-900 ring-1 ring-amber-500/30 dark:bg-amber-500/10 dark:border-amber-500/40 dark:text-amber-200'
             : 'bg-slate-100 border-slate-200 text-slate-400 opacity-60 dark:bg-slate-800 dark:border-slate-700'
             }`}
           title={filterStatuses.pending ? 'Status aktif. Klik untuk sembunyikan.' : 'Status nonaktif. Klik untuk tampilkan.'}
         >
-          <span className={`w-3 h-3 rounded-full inline-block ${filterStatuses.pending ? 'bg-amber-400' : 'bg-slate-300'}`} />
+          <span className={`w-2.5 h-2.5 rounded-full inline-block ${filterStatuses.pending ? 'bg-amber-400' : 'bg-slate-300'}`} />
           <span>Menunggu persetujuan</span>
           {filterStatuses.pending && <span className="text-[10px] font-bold text-amber-700 bg-amber-100/80 px-1.5 py-0.2 rounded-full dark:text-amber-400 dark:bg-amber-500/15">✓ Aktif</span>}
         </button>
@@ -772,13 +772,13 @@ export function CalendarTimeline({
         <button
           type="button"
           onClick={() => toggleStatus('available')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all shadow-2xs border cursor-pointer ${filterStatuses.available
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-all shadow-2xs border cursor-pointer ${filterStatuses.available
             ? 'bg-emerald-50/70 border-emerald-300 text-emerald-900 ring-1 ring-emerald-500/30 dark:bg-emerald-500/10 dark:border-emerald-500/40 dark:text-emerald-200'
             : 'bg-slate-100 border-slate-200 text-slate-400 opacity-60 dark:bg-slate-800 dark:border-slate-700'
             }`}
           title={filterStatuses.available ? 'Slot tersedia aktif. Klik untuk sembunyikan.' : 'Slot tersedia nonaktif. Klik untuk tampilkan.'}
         >
-          <span className={`w-3 h-3 rounded border border-dashed border-emerald-500 inline-block ${filterStatuses.available ? 'bg-emerald-100 dark:bg-emerald-500/15' : 'bg-slate-200 dark:bg-slate-700'}`} />
+          <span className={`w-2.5 h-2.5 rounded border border-dashed border-emerald-500 inline-block ${filterStatuses.available ? 'bg-emerald-100 dark:bg-emerald-500/15' : 'bg-slate-200 dark:bg-slate-700'}`} />
           <span>Tersedia untuk dipinjam</span>
           {filterStatuses.available && <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.2 rounded-full dark:text-emerald-300 dark:bg-emerald-500/15">✓ Aktif</span>}
         </button>
@@ -787,16 +787,16 @@ export function CalendarTimeline({
       {/* VIEW 1: DAY VIEW - GOOGLE CALENDAR STYLE */}
       {activeViewMode === 'day' && (
         <div className="w-full min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden dark:border-slate-700 dark:bg-slate-900">
-          {/* Scrollable Container for Day View */}
-          <div ref={dayScrollRef} className="max-h-[600px] overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 dark:[&::-webkit-scrollbar-track]:bg-slate-800 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 dark:hover:[&::-webkit-scrollbar-thumb]:bg-slate-600">
+          {/* Scrollable Container for Day View (Compacted Outline Height) */}
+          <div ref={dayScrollRef} className="max-h-[520px] overflow-y-auto [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 dark:[&::-webkit-scrollbar-track]:bg-slate-800 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 dark:hover:[&::-webkit-scrollbar-thumb]:bg-slate-600">
             {/* Header Row: Timezone & Day Header */}
-            <div className="grid grid-cols-[72px_1fr] sm:grid-cols-[84px_1fr] border-b border-slate-200 bg-white sticky top-0 z-20 shadow-xs dark:border-slate-700 dark:bg-slate-900">
-              <div className="p-3 text-[11px] font-semibold text-slate-400 border-r border-slate-200 flex items-center justify-center bg-white dark:border-slate-700 dark:bg-slate-900">
+            <div className="grid grid-cols-[80px_1fr] sm:grid-cols-[96px_1fr] border-b border-slate-200 bg-white sticky top-0 z-20 shadow-xs dark:border-slate-700 dark:bg-slate-900">
+              <div className="p-3 text-xs font-bold text-slate-500 border-r border-slate-200 flex items-center justify-center bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
                 WIB
               </div>
               <div className="py-3 px-4 flex items-center gap-3 bg-white dark:bg-slate-900">
                 <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center text-base font-bold shadow-xs ${currentDateStr === todayDateStr
+                  className={`w-11 h-11 rounded-full flex items-center justify-center text-lg font-black shadow-xs ${currentDateStr === todayDateStr
                     ? 'bg-emerald-700 text-white'
                     : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
                     }`}
@@ -807,7 +807,7 @@ export function CalendarTimeline({
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {new Date(`${currentDateStr}T00:00:00`).toLocaleDateString('id-ID', { weekday: 'long' })}
                   </span>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                     {formatDateIndo(currentDateStr)}
                   </p>
                 </div>
@@ -871,34 +871,34 @@ export function CalendarTimeline({
                 return (
                   <div
                     key={slot}
-                    className="grid grid-cols-[72px_1fr] sm:grid-cols-[84px_1fr] min-h-[56px] group hover:bg-slate-50/40 transition-colors dark:hover:bg-slate-800/40"
+                    className="grid grid-cols-[80px_1fr] sm:grid-cols-[96px_1fr] min-h-[64px] group hover:bg-slate-50/50 transition-colors dark:hover:bg-slate-800/50"
                   >
                     {/* Left Time Axis */}
-                    <div className="p-2 border-r border-slate-200 bg-slate-50/50 flex items-start justify-center text-[11px] font-mono font-semibold text-slate-400 dark:border-slate-700 dark:bg-slate-800/60">
+                    <div className="p-3 border-r border-slate-200 bg-slate-50/70 flex items-start justify-center text-xs font-mono font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
                       {slot}
                     </div>
 
                     {/* Right Event Column */}
-                    <div className="p-1.5 flex flex-wrap gap-2 items-center">
+                    <div className="p-2 flex flex-wrap gap-2.5 items-center">
                       {slotAcademics.map((academic) => (
                         <button
                           key={academic.id}
                           type="button"
                           onClick={() => handleOpenAcademic(academic)}
-                          className="flex-1 min-w-[240px] text-left p-2 rounded-r-lg border-l-4 border-purple-600 bg-purple-50 hover:bg-purple-100 text-purple-950 shadow-xs transition-colors dark:bg-purple-500/20 dark:hover:bg-purple-500/30 dark:text-purple-200"
+                          className="flex-1 min-w-[260px] text-left p-2.5 sm:p-3 rounded-r-xl border-l-[5px] border-purple-600 bg-purple-50 hover:bg-purple-100 text-purple-950 shadow-xs transition-colors dark:bg-purple-500/20 dark:hover:bg-purple-500/30 dark:text-purple-200"
                         >
                           <div className="flex items-center justify-between">
-                            <p className="text-xs font-bold text-slate-900 line-clamp-1 dark:text-slate-100">
+                            <p className="text-sm font-black text-slate-900 line-clamp-1 dark:text-slate-100">
                               {academic.roomName || 'Ruang Kuliah'}
                             </p>
-                            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-purple-200 text-purple-900 dark:bg-purple-500/20 dark:text-purple-200">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-200 text-purple-900 dark:bg-purple-500/20 dark:text-purple-200">
                               Kuliah
                             </span>
                           </div>
-                          <p className="text-[11px] text-purple-800 font-medium line-clamp-1 dark:text-purple-200">
+                          <p className="text-xs text-purple-900 font-semibold line-clamp-1 mt-0.5 dark:text-purple-200">
                             {academic.title}
                           </p>
-                          <span className="font-mono text-[10px] text-purple-600 dark:text-purple-400">
+                          <span className="font-mono text-[11px] font-bold text-purple-700 dark:text-purple-300 mt-1 block">
                             {academic.startTime} - {academic.endTime}
                           </span>
                         </button>
@@ -912,28 +912,28 @@ export function CalendarTimeline({
                             key={booking.id}
                             type="button"
                             onClick={() => handleOpenBooking(booking)}
-                            className={`flex-1 min-w-[240px] text-left p-2 rounded-r-lg border-l-4 shadow-xs transition-colors ${isApproved
+                            className={`flex-1 min-w-[260px] text-left p-2.5 sm:p-3 rounded-r-xl border-l-[5px] shadow-xs transition-colors ${isApproved
                               ? 'border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 dark:text-emerald-200'
                               : 'border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-950 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 dark:text-amber-200'
                               }`}
                           >
                             <div className="flex items-center justify-between">
-                              <p className="text-xs font-bold text-slate-900 line-clamp-1 dark:text-slate-100">
+                              <p className="text-sm font-black text-slate-900 line-clamp-1 dark:text-slate-100">
                                 {(() => {
                                   const r = rooms.find((rm) => rm.id === booking.roomId);
                                   return r?.code ? `${booking.roomName || r.name} (${r.code})` : (booking.roomName || 'Ruangan Kampus');
                                 })()}
                               </p>
-                              <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${isApproved ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200' : 'bg-amber-200 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'}`}>
+                              <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${isApproved ? 'bg-emerald-200 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200' : 'bg-amber-200 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200'}`}>
                                 {isApproved ? 'Disetujui' : 'Menunggu'}
                               </span>
                             </div>
                             {booking.title && (
-                              <p className="text-[11px] text-slate-600 line-clamp-1 dark:text-slate-300">
+                              <p className="text-xs text-slate-700 font-medium line-clamp-1 mt-0.5 dark:text-slate-200">
                                 {booking.title}
                               </p>
                             )}
-                            <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                            <span className="font-mono text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-1 block">
                               {booking.startTime} - {booking.endTime}
                             </span>
                           </button>
@@ -947,10 +947,10 @@ export function CalendarTimeline({
                           onClick={(e) =>
                             handleSlotClick(e, '', '', currentDateStr, slot, nextH)
                           }
-                          className="h-9 px-3 rounded-lg border border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50 text-slate-500 hover:text-emerald-700 flex items-center gap-1.5 text-xs font-medium transition-colors shadow-2xs whitespace-nowrap dark:border-slate-600 dark:hover:bg-emerald-500/10 dark:text-slate-400 dark:hover:text-emerald-300"
+                          className="h-10 px-4 rounded-xl border border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 flex items-center gap-2 text-xs font-bold transition-colors shadow-2xs whitespace-nowrap dark:border-slate-600 dark:hover:bg-emerald-500/10 dark:text-slate-300 dark:hover:text-emerald-300"
                           title={`Pinjam ruangan lain di jam ${slot} - ${nextH}`}
                         >
-                          <Plus className="w-3.5 h-3.5 text-emerald-600" />
+                          <Plus className="w-4 h-4 text-emerald-600" />
                           <span>+ Pinjam Ruang Lain</span>
                         </a>
                       )}
@@ -961,10 +961,10 @@ export function CalendarTimeline({
                           onClick={(e) =>
                             handleSlotClick(e, '', '', currentDateStr, slot, nextH)
                           }
-                          className="w-full h-full min-h-[40px] rounded-lg border border-dashed border-slate-300 hover:border-emerald-400 hover:bg-emerald-50/40 flex items-center px-3 text-[11px] text-slate-500 hover:text-emerald-700 transition-colors dark:border-slate-600 dark:hover:bg-emerald-500/10 dark:text-slate-400 dark:hover:text-emerald-300"
+                          className="w-full h-full min-h-[46px] rounded-xl border border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/50 flex items-center px-4 py-2 text-xs font-semibold text-slate-600 hover:text-emerald-800 transition-colors dark:border-slate-600 dark:hover:bg-emerald-500/10 dark:text-slate-300 dark:hover:text-emerald-300"
                         >
-                          <span className="w-2.5 h-2.5 rounded border border-dashed border-emerald-500 mr-2 shrink-0" />
-                          <span className="font-medium">
+                          <span className="w-3 h-3 rounded border border-dashed border-emerald-500 mr-2.5 shrink-0" />
+                          <span>
                             Tersedia untuk dipinjam ({slot} - {nextH})
                           </span>
                         </a>
@@ -1113,17 +1113,17 @@ export function CalendarTimeline({
 
           {/* Desktop Google Calendar Week Grid */}
           <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-700 dark:bg-slate-900">
-            {/* Scrollable Container for Week View */}
-            <div ref={weekScrollRef} className="overflow-auto max-h-[600px] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 dark:[&::-webkit-scrollbar-track]:bg-slate-800 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 dark:hover:[&::-webkit-scrollbar-thumb]:bg-slate-600">
+            {/* Scrollable Container for Week View (Compacted Outline Height) */}
+            <div ref={weekScrollRef} className="overflow-auto max-h-[520px] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-track]:bg-slate-100 [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-slate-400 dark:[&::-webkit-scrollbar-track]:bg-slate-800 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 dark:hover:[&::-webkit-scrollbar-thumb]:bg-slate-600">
               <div className="min-w-[900px]">
                 {/* Header Row: 7 Days Google Calendar Style */}
                 <div
                   className="grid border-b border-slate-200 bg-white sticky top-0 z-20 shadow-xs dark:border-slate-700 dark:bg-slate-900"
                   style={{
-                    gridTemplateColumns: '72px repeat(7, minmax(110px, 1fr))',
+                    gridTemplateColumns: '80px repeat(7, minmax(115px, 1fr))',
                   }}
                 >
-                  <div className="p-3 font-semibold text-[11px] text-slate-400 border-r border-slate-200 flex items-center justify-center sticky left-0 top-0 bg-white z-30 dark:border-slate-700 dark:bg-slate-900">
+                  <div className="p-3 font-bold text-xs text-slate-500 border-r border-slate-200 flex items-center justify-center sticky left-0 top-0 bg-white z-30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
                     WIB
                   </div>
                   {weekDates.map((dayDateStr) => {
@@ -1138,13 +1138,13 @@ export function CalendarTimeline({
                         className={`p-2.5 text-center border-r border-slate-200 last:border-r-0 bg-white dark:border-slate-700 dark:bg-slate-900 ${isToday ? 'bg-emerald-50/40 dark:bg-emerald-500/10' : ''
                           }`}
                       >
-                        <p className={`text-[11px] font-semibold uppercase tracking-wider ${isToday ? 'text-emerald-700 font-bold dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>
+                        <p className={`text-xs font-bold uppercase tracking-wider ${isToday ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>
                           {dayAbbr}
                         </p>
                         <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center text-sm mx-auto mt-0.5 ${isToday
-                            ? 'bg-emerald-700 text-white font-bold shadow-xs'
-                            : 'text-slate-800 font-semibold hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/60'
+                          className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-black mx-auto mt-0.5 ${isToday
+                            ? 'bg-emerald-700 text-white shadow-xs'
+                            : 'text-slate-800 font-bold hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/60'
                             }`}
                         >
                           {dayNum}
@@ -1162,12 +1162,12 @@ export function CalendarTimeline({
                     return (
                       <div
                         key={slot}
-                        className="grid min-h-[56px]"
+                        className="grid min-h-[64px]"
                         style={{
-                          gridTemplateColumns: '72px repeat(7, minmax(110px, 1fr))',
+                          gridTemplateColumns: '80px repeat(7, minmax(115px, 1fr))',
                         }}
                       >
-                        <div className="p-2 border-r border-slate-200 bg-slate-50/50 flex flex-col items-center justify-center text-[11px] font-mono font-semibold text-slate-400 sticky left-0 z-10 dark:border-slate-700 dark:bg-slate-800/60">
+                        <div className="p-2.5 border-r border-slate-200 bg-slate-50/70 flex flex-col items-center justify-center text-xs font-mono font-bold text-slate-500 sticky left-0 z-10 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
                           {slot}
                         </div>
 
@@ -1228,18 +1228,18 @@ export function CalendarTimeline({
                               key={dayDateStr}
                               className="p-1 border-r border-slate-100 last:border-r-0 group hover:bg-slate-50/60 transition-colors flex flex-col justify-between dark:border-slate-800 dark:hover:bg-slate-800/60"
                             >
-                              <div className="space-y-1 w-full">
+                              <div className="space-y-1.5 w-full">
                                 {academicList.map((academic) => (
                                   <button
                                     key={academic.id}
                                     type="button"
                                     onClick={() => handleOpenAcademic(academic)}
-                                    className="w-full p-1.5 text-left bg-purple-50 hover:bg-purple-100 border-l-[3px] border-purple-600 rounded-r-md text-purple-950 shadow-2xs block dark:bg-purple-500/20 dark:hover:bg-purple-500/30 dark:text-purple-200"
+                                    className="w-full p-2 text-left bg-purple-50 hover:bg-purple-100 border-l-[3.5px] border-purple-600 rounded-r-md text-purple-950 shadow-2xs block dark:bg-purple-500/20 dark:hover:bg-purple-500/30 dark:text-purple-200"
                                   >
-                                    <p className="text-[10px] font-bold line-clamp-1">
+                                    <p className="text-[11px] font-black line-clamp-1">
                                       {academic.roomName || academic.title}
                                     </p>
-                                    <p className="text-[9px] text-purple-700 font-mono dark:text-purple-400">
+                                    <p className="text-[10px] text-purple-800 font-mono font-semibold dark:text-purple-300">
                                       {academic.startTime} - {academic.endTime}
                                     </p>
                                   </button>
@@ -1253,18 +1253,18 @@ export function CalendarTimeline({
                                       key={booking.id}
                                       type="button"
                                       onClick={() => handleOpenBooking(booking)}
-                                      className={`w-full p-1.5 text-left rounded-r-md border-l-[3px] shadow-2xs block transition-colors ${isApproved
+                                      className={`w-full p-2 text-left rounded-r-md border-l-[3.5px] shadow-2xs block transition-colors ${isApproved
                                         ? 'border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 dark:text-emerald-200'
                                         : 'border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-950 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 dark:text-amber-200'
                                         }`}
                                     >
-                                      <p className="text-[10px] font-bold line-clamp-1">
+                                      <p className="text-[11px] font-black line-clamp-1">
                                         {(() => {
                                           const r = rooms.find((rm) => rm.id === booking.roomId);
                                           return r?.code ? `${booking.roomName} (${r.code})` : booking.roomName;
                                         })()}
                                       </p>
-                                      <p className="text-[9px] opacity-80 font-mono">
+                                      <p className="text-[10px] opacity-90 font-mono font-semibold">
                                         {booking.startTime} - {booking.endTime}
                                       </p>
                                     </button>
@@ -1284,9 +1284,9 @@ export function CalendarTimeline({
                                     nextH,
                                   )
                                 }
-                                className={`w-full text-center py-1 rounded border border-dashed border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-[9px] text-slate-400 hover:text-emerald-700 transition-colors block dark:border-slate-700 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300 ${academicList.length > 0 || bookingList.length > 0
+                                className={`w-full text-center py-1.5 rounded border border-dashed border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-[10px] font-bold text-slate-400 hover:text-emerald-700 transition-colors block dark:border-slate-700 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300 ${academicList.length > 0 || bookingList.length > 0
                                   ? 'mt-1 opacity-0 group-hover:opacity-100'
-                                  : 'min-h-[44px] flex items-center justify-center'
+                                  : 'min-h-[46px] flex items-center justify-center'
                                   }`}
                                 title={`Pinjam ruangan di jam ${slot} - ${nextH}`}
                               >

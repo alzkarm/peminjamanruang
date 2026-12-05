@@ -16,6 +16,7 @@ import {
   PackageCheck,
   Wrench,
   Menu,
+  Database,
 } from 'lucide-react';
 
 import { countUniqueBookingApplications } from '@/lib/utils';
@@ -57,14 +58,22 @@ export function AdminSidebar() {
 
   // 1. Persetujuan tunggal untuk admin + superadmin
   if (isAdmin) {
-    navItems.push({
-      href: '/admin/approvals',
-      label: 'Persetujuan',
-      description: 'Antrean permohonan menunggu keputusan',
-      icon: ShieldCheck,
-      badge: pendingCount,
-      badgeColor: 'bg-emerald-500',
-    });
+    navItems.push(
+      {
+        href: '/admin/approvals',
+        label: 'Persetujuan',
+        description: 'Antrean permohonan menunggu keputusan',
+        icon: ShieldCheck,
+        badge: pendingCount,
+        badgeColor: 'bg-emerald-500',
+      },
+      {
+        href: '/admin/bookings',
+        label: 'Data Peminjaman',
+        description: 'Daftar riwayat seluruh peminjaman',
+        icon: CalendarDays,
+      }
+    );
   }
 
   // 2. Jadwal Akademik / Runsheet / Maintenance / Laporan untuk admin + superadmin
@@ -117,22 +126,10 @@ export function AdminSidebar() {
         icon: Users,
       },
       {
-        href: '/admin/rooms',
-        label: 'Master Ruangan',
-        description: 'Kelola & ketersediaan ruangan',
-        icon: Building2,
-      },
-      {
-        href: '/admin/faculties',
-        label: 'Master Fakultas',
-        description: 'Kelola daftar fakultas & warna',
-        icon: GraduationCap,
-      },
-      {
-        href: '/admin/facilities',
-        label: 'Master Fasilitas',
-        description: 'Kelola fasilitas & logistik sarpras',
-        icon: PackageCheck,
+        href: '/admin/master-data',
+        label: 'Master Data',
+        description: 'Kelola ruangan, fakultas & fasilitas',
+        icon: Database,
       }
     );
   }
@@ -140,7 +137,7 @@ export function AdminSidebar() {
   return (
     <>
       {/* Mobile top bar with hamburger trigger */}
-      <div className="sticky top-[104px] z-30 mb-1 flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-3 py-2 shadow-sm md:hidden dark:border-slate-700 dark:bg-slate-900">
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-3 py-2 shadow-sm md:hidden dark:border-slate-700 dark:bg-slate-900">
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="shrink-0 rounded-xl bg-yarsi-primary p-2 text-white shadow-sm dark:bg-emerald-600">
             <ShieldCheck className="h-5 w-5" />
@@ -174,7 +171,7 @@ export function AdminSidebar() {
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[85vw] max-w-[280px] space-y-6 overflow-y-auto rounded-[16px_4px_16px_16px] border border-slate-200/90 bg-white p-4 shadow-2xl transition-[transform,visibility] duration-300 ease-in-out md:relative md:inset-auto md:z-auto md:w-full md:max-w-none md:translate-x-0 md:overflow-visible md:rounded-[16px_4px_16px_16px] md:shadow-sm md:transition-none lg:sticky lg:top-[104px] lg:w-72 lg:self-start dark:border-slate-700 dark:bg-slate-900 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[85vw] max-w-[280px] space-y-6 overflow-y-auto rounded-[16px_4px_16px_16px] border border-slate-200/90 bg-white p-4 shadow-2xl transition-[transform,visibility] duration-300 ease-in-out md:relative md:inset-auto md:z-auto md:w-full md:max-w-none md:translate-x-0 md:rounded-[16px_4px_16px_16px] md:shadow-sm md:transition-none lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto lg:w-72 lg:self-start dark:border-slate-700 dark:bg-slate-900 ${
           isSidebarOpen ? 'visible translate-x-0' : 'invisible md:visible -translate-x-full'
         }`}
       >
@@ -194,7 +191,13 @@ export function AdminSidebar() {
       {/* Navigation List */}
       <nav className="space-y-1.5">
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive =
+            pathname === item.href ||
+            (item.href === '/admin/master-data' &&
+              (pathname.startsWith('/admin/master-data') ||
+                pathname === '/admin/rooms' ||
+                pathname === '/admin/faculties' ||
+                pathname === '/admin/facilities'));
           const Icon = item.icon;
 
           return (

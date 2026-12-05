@@ -95,6 +95,8 @@ export interface Room {
   capacity: number | null;
   type: RoomType;
   requiresYayasanApproval: boolean;
+  isSpecialRoom?: boolean;
+  floorId?: number;
   facilities: string[];
   imageUrl: string;
   description: string;
@@ -175,6 +177,8 @@ export interface Booking {
   roomName: string;
   building: string;
   floor: number;
+  roomIds?: string[];
+  rooms?: Room[];
   userId: string;
   userName: string;
   userEmail: string;
@@ -211,6 +215,8 @@ export interface Booking {
   yayasanNotes?: string;
   yayasanApprovedAt?: string;
   yayasanApprovedBy?: string;
+  verifiedByName?: string;
+  approvedByName?: string;
   rejectionReason?: string;
   notes?: string;
   catatan?: string;

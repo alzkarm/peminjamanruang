@@ -145,7 +145,7 @@ export function CalendarGrid({
       </div>
 
       {/* Week Header - Google Calendar Style */}
-      <div className="grid grid-cols-7 border-b border-slate-200 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-700 dark:text-slate-400">
+      <div className="grid grid-cols-7 border-b border-slate-200 pb-2.5 text-center text-xs font-bold uppercase tracking-wider text-slate-600 dark:border-slate-700 dark:text-slate-300">
         {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((day, index) => (
           <div key={day} className={index > 4 ? 'text-amber-700 dark:text-amber-400' : ''}>
             {day}
@@ -160,7 +160,7 @@ export function CalendarGrid({
             return (
               <div
                 key={`empty-${idx}`}
-                className="min-h-16 bg-slate-50/60 p-2 sm:min-h-[110px] dark:bg-slate-800/40"
+                className="min-h-16 bg-slate-50/60 p-2 sm:min-h-[130px] dark:bg-slate-800/40"
               />
             );
           }
@@ -183,7 +183,7 @@ export function CalendarGrid({
             <div
               key={dateStr}
               onClick={() => onSelectDate?.(dateStr)}
-              className={`flex min-h-16 flex-col justify-between p-1.5 sm:p-2 cursor-pointer transition-colors sm:min-h-[116px] ${
+              className={`flex min-h-16 flex-col justify-between p-2 sm:p-2.5 cursor-pointer transition-colors sm:min-h-[130px] ${
                 isToday
                   ? 'bg-emerald-50/40 hover:bg-emerald-50/70 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20'
                   : isPast
@@ -200,24 +200,24 @@ export function CalendarGrid({
                     onSelectDate?.(dateStr);
                   }}
                   aria-label={`Lihat jadwal ${dateStr}, ${dayBookings.length} agenda`}
-                  className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
+                  className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
                     isToday
-                      ? 'bg-emerald-700 text-white font-bold shadow-xs'
-                      : 'text-slate-700 font-semibold hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700'
+                      ? 'bg-emerald-700 text-white shadow-xs'
+                      : 'text-slate-700 font-bold hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-700'
                   }`}
                 >
                   {day}
                 </button>
 
                 {dayBookings.length > 0 && (
-                  <span className="rounded-full bg-slate-100 px-1.5 py-0.2 text-[9px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     {dayBookings.length}
                   </span>
                 )}
               </div>
 
               {/* Event Chips */}
-              <div className="hidden sm:block space-y-1 my-1 overflow-hidden">
+              <div className="hidden sm:block space-y-1.5 my-1 overflow-hidden">
                 {dayBookings.slice(0, 3).map((b) => (
                   <button
                     key={b.id}
@@ -226,19 +226,19 @@ export function CalendarGrid({
                       e.stopPropagation();
                       handleOpenBooking(b);
                     }}
-                    className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[10px] font-medium border-l-2 shadow-2xs transition-colors ${
+                    className={`block w-full truncate rounded-md px-2 py-1 text-left text-[11px] font-semibold border-l-2 shadow-2xs transition-colors ${
                       b.status === 'APPROVED'
                         ? 'border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-950 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 dark:text-emerald-200'
                         : 'border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-950 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 dark:text-amber-200'
                     }`}
                   >
-                    <span className="font-mono font-semibold">{b.startTime}</span>{' '}
+                    <span className="font-mono font-bold">{b.startTime}</span>{' '}
                     <span>{b.roomName || 'Terjadwal'}</span>
                   </button>
                 ))}
 
                 {dayBookings.length > 3 && (
-                  <span className="block text-left text-[9px] font-bold text-slate-500 hover:text-emerald-700 pl-1 dark:text-slate-400 dark:hover:text-emerald-300">
+                  <span className="block text-left text-[10px] font-bold text-emerald-700 hover:underline pl-1 dark:text-emerald-400">
                     +{dayBookings.length - 3} lainnya
                   </span>
                 )}

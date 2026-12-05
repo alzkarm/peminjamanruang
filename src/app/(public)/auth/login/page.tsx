@@ -212,75 +212,6 @@ function LoginFormContent() {
     }
   };
 
-  const handleQuickDemo = async (demoUsername: string, demoPass: string) => {
-    setUsername(demoUsername);
-    setPassword(demoPass);
-    setIsLoading(true);
-    setErrorMessage('');
-    clearError();
-
-    try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: demoUsername, password: demoPass }),
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        const errorText =
-          response.status === 401
-            ? 'Username atau Password salah'
-            : response.status === 500
-            ? 'Sistem autentikasi sedang gangguan'
-            : data.message || 'Login gagal';
-        setErrorMessage(errorText);
-        setToast({
-          show: true,
-          type: 'error',
-          title: `Gagal Masuk (${response.status})`,
-          message: errorText,
-        });
-        setIsLoading(false);
-        return;
-      }
-
-      if (data.accessToken) setAuthToken(data.accessToken);
-      if (data.user) setCurrentUser(data.user);
-      useAppStore.getState().fetchBookings();
-
-      setToast({
-        show: true,
-        type: 'success',
-        title: 'Login Berhasil',
-        message: `Masuk sebagai ${data.user.name}`,
-      });
-
-      setIsLoading(false);
-
-      if (redirectUrl) {
-        router.push(redirectUrl);
-      } else if (
-        data.user?.role === 'admin' ||
-        data.user?.role === 'superadmin' ||
-        data.user?.role === 'admin_lpf' ||
-        data.user?.role === 'admin_yayasan'
-      ) {
-        router.push(data.user?.role === 'admin_yayasan' ? '/admin/approvals/yayasan' : '/admin/approvals');
-      } else {
-        router.push('/dashboard');
-      }
-    } catch (err: any) {
-      setIsLoading(false);
-      setErrorMessage('Sistem autentikasi sedang gangguan');
-      setToast({
-        show: true,
-        type: 'error',
-        title: 'Gangguan Server (500)',
-        message: 'Sistem autentikasi sedang gangguan',
-      });
-    }
-  };
 
   return (
     <div className="relative flex min-h-[calc(100vh-140px)] items-center justify-center bg-[#f5f8f6] p-4 py-12 dark:bg-[#0b1120]">
@@ -527,52 +458,7 @@ function LoginFormContent() {
               </button>
             </form>
 
-            {/* Quick Demo Login Per Role */}
-            <div className="pt-5 border-t border-slate-200 dark:border-slate-700">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider dark:text-slate-400">
-                  ⚡ Mode Cepat / Akun Demo:
-                </p>
-                <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-semibold dark:bg-amber-500/15 dark:text-amber-200">
-                  Klik untuk uji coba login
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleQuickDemo('1402022001', 'password123')}
-                  className="flex flex-col items-start p-2.5 rounded-xl border border-teal-200 bg-teal-50/60 hover:bg-teal-100/70 transition-all text-left group dark:border-teal-500/30 dark:bg-teal-500/10 dark:hover:bg-teal-500/15"
-                >
-                  <span className="text-[11px] font-bold text-teal-900 group-hover:text-teal-950 dark:text-teal-200 dark:group-hover:text-teal-100">
-                    👤 User
-                  </span>
-                  <span className="text-[10px] text-teal-700 dark:text-teal-400">1402022001</span>
-                </button>
 
-                <button
-                  type="button"
-                  onClick={() => handleQuickDemo('admin', 'password123')}
-                  className="flex flex-col items-start p-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100/70 transition-all text-left group dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/15"
-                >
-                  <span className="text-[11px] font-bold text-indigo-900 group-hover:text-indigo-950 dark:text-indigo-200 dark:group-hover:text-indigo-100">
-                    🛠️ Admin
-                  </span>
-                  <span className="text-[10px] text-indigo-700 dark:text-indigo-400">admin</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleQuickDemo('superadmin', 'password123')}
-                  className="flex flex-col items-start p-2.5 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100/70 transition-all text-left group dark:border-rose-500/30 dark:bg-rose-500/10 dark:hover:bg-rose-500/15"
-                >
-                  <span className="text-[11px] font-bold text-rose-900 group-hover:text-rose-950 dark:text-rose-200 dark:group-hover:text-rose-100">
-                    ⚡ Superadmin
-                  </span>
-                  <span className="text-[10px] text-rose-700 dark:text-rose-400">superadmin</span>
-                </button>
-
-              </div>
-            </div>
           </div>
 
           <div className="pt-6 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400 dark:border-slate-800">

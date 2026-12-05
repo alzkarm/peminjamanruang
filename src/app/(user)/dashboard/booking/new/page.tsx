@@ -6,6 +6,7 @@ import { useAppStore } from '@/lib/store';
 import { ApiError, roomsApi, facilitiesApi } from '@/lib/api';
 import { Booking, BookingCategory, BookingEquipment, BookingLogistikItem, Room, Facility } from '@/lib/types';
 import { BookingSuccessModal } from '@/components/booking/BookingSuccessModal';
+import { RoomSelector } from '@/components/booking/RoomSelector';
 import { formatDateIndo, getJakartaDateTimeIso } from '@/lib/utils';
 import {
   Calendar,
@@ -26,6 +27,7 @@ import {
   CalendarRange,
   Loader2,
   Check,
+  Lock,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -154,8 +156,16 @@ function NewBookingForm() {
   const initialEndTime = searchParams.get('endTime') || '';
 
   // Form State
+  const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>(initialRoomId ? [initialRoomId] : []);
   const [roomId, setRoomId] = useState(initialRoomId);
   const [rooms, setRooms] = useState<Room[]>([]);
+
+  useEffect(() => {
+    if (initialRoomId) {
+      setSelectedRoomIds((prev) => (prev.includes(initialRoomId) ? prev : [initialRoomId, ...prev]));
+      setRoomId(initialRoomId);
+    }
+  }, [initialRoomId]);
   const [isRoomsLoading, setIsRoomsLoading] = useState(true);
   const [roomsError, setRoomsError] = useState<string | null>(null);
   const [roomSearch, setRoomSearch] = useState('');
@@ -320,29 +330,6 @@ function NewBookingForm() {
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  const loadRooms = useCallback(async () => {
-    setIsRoomsLoading(true);
-    setRoomsError(null);
-    setRooms([]);
-
-    try {
-      const data = await roomsApi.getAll();
-      setRooms(data);
-      if (initialRoomId && !data.some((room) => room.id === initialRoomId)) {
-        setRoomId('');
-        setErrorMessage('Ruangan dari tautan kalender tidak ditemukan atau sudah tidak aktif.');
-      }
-    } catch (err: any) {
-      setRoomsError(err?.message || 'Daftar ruangan tidak dapat dimuat.');
-    } finally {
-      setIsRoomsLoading(false);
-    }
-  }, [initialRoomId]);
-
-  useEffect(() => {
-    void loadRooms();
-  }, [loadRooms]);
-
   useEffect(() => {
     async function loadFacilities() {
       try {
@@ -382,7 +369,16 @@ function NewBookingForm() {
     return () => document.removeEventListener('mousedown', closeMenu);
   }, []);
 
-  const hasCompleteSchedule = Boolean(date && startTime && endTime && startTime < endTime);
+  const hasCompleteSchedule = useMemo(() => {
+    if (!date || !startTime || !endTime) return false;
+    if (startTime >= endTime) return false;
+    if (isPerSemester) {
+      if (!tenggatPelaksanaan || tenggatPelaksanaan < date) return false;
+      if (computedDates.length === 0) return false;
+    }
+    return true;
+  }, [date, startTime, endTime, isPerSemester, tenggatPelaksanaan, computedDates]);
+
   const scheduleRange = useMemo(
     () =>
       hasCompleteSchedule
@@ -391,62 +387,67 @@ function NewBookingForm() {
     [date, endTime, hasCompleteSchedule, startTime]
   );
 
-  const refreshAvailability = useCallback(() => {
-    setAvailabilityRetry((current) => current + 1);
-  }, []);
-
-  useEffect(() => {
-    if (!scheduleRange || rooms.length === 0) {
-      availabilityRunRef.current += 1;
+  const loadRooms = useCallback(async () => {
+    if (!hasCompleteSchedule) {
+      setRooms([]);
+      setIsRoomsLoading(false);
+      setRoomsError(null);
       setAvailabilityByRoom({});
-      setAvailabilityError(null);
-      setIsAvailabilityLoading(false);
       return;
     }
 
-    const runId = availabilityRunRef.current + 1;
-    availabilityRunRef.current = runId;
-    const results: Record<string, RoomAvailability> = {};
-    let nextIndex = 0;
-    let failedRequests = 0;
+    setIsRoomsLoading(true);
+    setRoomsError(null);
 
-    setIsAvailabilityLoading(true);
-    setAvailabilityError(null);
-    setAvailabilityByRoom({});
+    try {
+      const queryParams: any = {
+        startTime,
+        endTime,
+      };
+      if (isPerSemester && computedDates.length > 0) {
+        queryParams.dates = computedDates.join(',');
+      } else if (date) {
+        queryParams.dates = date;
+      }
 
-    const worker = async () => {
-      while (nextIndex < rooms.length) {
-        const room = rooms[nextIndex++];
-        try {
-          const result = await roomsApi.checkAvailability(room.id, scheduleRange.startTime, scheduleRange.endTime);
-          results[room.id] = {
-            state: result.isAvailable ? 'available' : 'unavailable',
-            conflicts: result.conflicts,
-          };
-        } catch {
-          failedRequests += 1;
-          results[room.id] = { state: 'unknown' };
+      const data = await roomsApi.getAll(queryParams);
+      setRooms(data);
+
+      const initialAvail: Record<string, RoomAvailability> = {};
+      data.forEach((r) => {
+        initialAvail[r.id] = { state: 'available' };
+      });
+      setAvailabilityByRoom(initialAvail);
+
+      setSelectedRoomIds((prev) => {
+        const validIds = prev.filter((id) => data.some((room) => room.id === id));
+        if (validIds.length !== prev.length && prev.length > 0) {
+          setErrorMessage('Beberapa ruangan yang dipilih sebelumnya tidak tersedia pada jadwal baru dan telah disesuaikan.');
         }
-      }
-    };
+        return validIds;
+      });
 
-    void Promise.all(Array.from({ length: Math.min(8, rooms.length) }, worker)).then(() => {
-      if (availabilityRunRef.current !== runId) return;
-      setAvailabilityByRoom(results);
-      setIsAvailabilityLoading(false);
-      if (failedRequests > 0) {
-        setAvailabilityError(
-          failedRequests === rooms.length
-            ? 'Ketersediaan ruangan tidak dapat dimuat. Silakan coba lagi.'
-            : 'Sebagian status ketersediaan tidak dapat dimuat. Ruangan tanpa status tidak dapat dipilih.'
-        );
+      if (initialRoomId && !data.some((room) => room.id === initialRoomId)) {
+        setRoomId('');
+        setErrorMessage('Ruangan dari tautan kalender bentrok atau tidak tersedia pada jadwal ini.');
       }
-    });
+    } catch (err: any) {
+      setRoomsError(err?.message || 'Daftar ruangan tersedia tidak dapat dimuat.');
+    } finally {
+      setIsRoomsLoading(false);
+    }
+  }, [hasCompleteSchedule, startTime, endTime, isPerSemester, computedDates, date, initialRoomId]);
 
-    return () => {
-      if (availabilityRunRef.current === runId) availabilityRunRef.current += 1;
-    };
-  }, [availabilityRetry, rooms, scheduleRange]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadRooms();
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [loadRooms]);
+
+  const refreshAvailability = useCallback(() => {
+    void loadRooms();
+  }, [loadRooms]);
 
   const floors = useMemo(
     () =>
@@ -483,8 +484,18 @@ function NewBookingForm() {
       });
   }, [availabilityByRoom, hasCompleteSchedule, roomSearch, rooms, selectedFloor, showUnavailable]);
 
-  const selectedRoom = rooms.find((room) => room.id === roomId);
-  const selectedRoomAvailability = roomId ? availabilityByRoom[roomId] : undefined;
+  const selectedRooms = useMemo(
+    () => rooms.filter((room) => selectedRoomIds.includes(room.id)),
+    [rooms, selectedRoomIds]
+  );
+  const selectedRoom = selectedRooms[0] || rooms.find((room) => room.id === roomId);
+  const selectedRoomAvailability = (selectedRoomIds[0] || roomId)
+    ? availabilityByRoom[selectedRoomIds[0] || roomId]
+    : undefined;
+
+  const totalCombinedCapacity = useMemo(() => {
+    return selectedRooms.reduce((acc, r) => acc + (r.capacity || 0), 0);
+  }, [selectedRooms]);
 
   const unavailableLabel = (availability?: RoomAvailability) => {
     const conflict = availability?.conflicts?.[0];
@@ -496,9 +507,11 @@ function NewBookingForm() {
   };
 
   const isCapacityExceeded =
-    selectedRoom?.capacity !== null && selectedRoom !== undefined && Boolean(estimatedAttendees)
-      ? Number(estimatedAttendees) > selectedRoom.capacity
-      : false;
+    totalCombinedCapacity > 0 && Boolean(estimatedAttendees)
+      ? Number(estimatedAttendees) > totalCombinedCapacity
+      : (selectedRoom?.capacity !== null && selectedRoom !== undefined && Boolean(estimatedAttendees)
+          ? Number(estimatedAttendees) > selectedRoom.capacity
+          : false);
 
   // Validation State & Refs for Interactive Feedback & Auto-Scroll
   const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({});
@@ -527,7 +540,7 @@ function NewBookingForm() {
 
   // Real-time calculation of form validity
   const isFormValid = useMemo(() => {
-    const isRoomValid = Boolean(selectedRoom && selectedRoomAvailability?.state === 'available');
+    const isRoomValid = selectedRoomIds.length > 0;
     const isDateValid = Boolean(date);
     const isStartTimeValid = Boolean(startTime);
     const isEndTimeValid = Boolean(endTime && (!startTime || endTime > startTime));
@@ -535,7 +548,7 @@ function NewBookingForm() {
     const isTitleValid = Boolean(title.trim());
     const isAttendeesValid = Boolean(estimatedAttendees) && Number(estimatedAttendees) > 0 && !isCapacityExceeded;
     const isOrgValid = Boolean(userOrganization.trim());
-    const isDescValid = Boolean(description.trim());
+    const isDescValid = true; // Task 34: Keterangan / Deskripsi kini opsional
     const isApprovalValid = Boolean(isInternalApproved);
 
     return Boolean(
@@ -551,8 +564,7 @@ function NewBookingForm() {
       isApprovalValid
     );
   }, [
-    selectedRoom,
-    selectedRoomAvailability,
+    selectedRoomIds.length,
     date,
     startTime,
     endTime,
@@ -562,7 +574,6 @@ function NewBookingForm() {
     estimatedAttendees,
     isCapacityExceeded,
     userOrganization,
-    description,
     isInternalApproved,
   ]);
 
@@ -624,15 +635,13 @@ function NewBookingForm() {
     const newErrors: Record<string, boolean> = {};
     const emptyFields: { name: string; ref: React.RefObject<any>; message: string }[] = [];
 
-    // 1. Room
-    if (!selectedRoom || selectedRoomAvailability?.state !== 'available') {
+    // 1. Room (Multi-Room)
+    if (selectedRoomIds.length === 0) {
       newErrors.room = true;
       emptyFields.push({
         name: 'room',
-        ref: roomSearchInputRef,
-        message: !selectedRoom
-          ? 'Silakan pilih ruangan yang tersedia terlebih dahulu.'
-          : 'Ruangan yang dipilih sedang tidak tersedia atau dalam verifikasi.',
+        ref: roomSelectorRef,
+        message: 'Silakan pilih minimal satu ruangan kampus terlebih dahulu.',
       });
     }
 
@@ -698,30 +707,22 @@ function NewBookingForm() {
         name: 'estimatedAttendees',
         ref: attendeesInputRef,
         message: isCapacityExceeded
-          ? `Jumlah peserta (${attendeesNum}) melebihi kapasitas ruangan (${selectedRoom?.capacity ?? 0} orang).`
+          ? `Jumlah peserta (${attendeesNum}) melebihi total kapasitas ruangan (${totalCombinedCapacity || selectedRoom?.capacity || 0} orang).`
           : 'Estimasi jumlah peserta wajib diisi lebih dari 0.',
       });
     }
 
-    // 8. Organization
+    // 8. Fakultas / Unit (Task 33)
     if (!userOrganization.trim()) {
       newErrors.userOrganization = true;
       emptyFields.push({
         name: 'userOrganization',
         ref: orgInputRef,
-        message: 'Organisasi atau unit pengusul kegiatan wajib diisi.',
+        message: 'Fakultas / Unit pengusul kegiatan wajib diisi.',
       });
     }
 
-    // 9. Description
-    if (!description.trim()) {
-      newErrors.description = true;
-      emptyFields.push({
-        name: 'description',
-        ref: descriptionInputRef,
-        message: 'Deskripsi singkat acara dan kebutuhan ruangan wajib diisi.',
-      });
-    }
+    // 9. Keterangan / Deskripsi (Task 34) - Relaksasi menjadi OPSIONAL (tidak diblokir jika kosong)
 
     // 10. Internal Approval Checkbox
     if (!isInternalApproved) {
@@ -814,25 +815,33 @@ function NewBookingForm() {
       : description;
 
     try {
-      const latestAvailability = await roomsApi.checkAvailability(
-        selectedRoom.id,
-        scheduleRange.startTime,
-        scheduleRange.endTime
-      );
-
-      if (!latestAvailability.isAvailable) {
-        setIsSubmitting(false);
-        setErrorMessage('Ruangan baru saja dibooking pengguna lain. Pilih ruangan atau waktu lain.');
-        refreshAvailability();
-        return;
+      if (scheduleRange && selectedRoomIds.length > 0) {
+        for (const rId of selectedRoomIds) {
+          const avail = await roomsApi.checkAvailability(
+            rId,
+            scheduleRange.startTime,
+            scheduleRange.endTime
+          );
+          if (!avail.isAvailable) {
+            const roomObj = rooms.find((r) => r.id === rId);
+            setIsSubmitting(false);
+            setErrorMessage(`Ruangan '${roomObj?.name || 'terpilih'}' sudah dibooking pengguna lain pada slot waktu tersebut. Silakan pilih ruangan atau waktu lain.`);
+            return;
+          }
+        }
       }
+
+      const primaryRoomId = selectedRoomIds[0] || selectedRoom?.id || '';
+      const primaryRoom = rooms.find((r) => r.id === primaryRoomId) || selectedRoom;
+      const combinedRoomNames = selectedRooms.map((r) => r.name).join(', ') || primaryRoom?.name || 'Ruangan Kampus';
 
       const created = await addBooking(
         {
-          roomId: selectedRoom.id,
-          roomName: selectedRoom.name,
-          building: '',
-          floor: selectedRoom.floor,
+          roomId: primaryRoomId,
+          roomIds: selectedRoomIds,
+          roomName: combinedRoomNames,
+          building: primaryRoom?.building || '',
+          floor: primaryRoom?.floor || 1,
           userId: currentUser?.id || 'usr-temp',
           userName: userName || currentUser?.name || 'Civitas YARSI',
           userEmail: currentUser?.email || `${userNimNidn || 'user'}@yarsi.ac.id`,
@@ -855,7 +864,7 @@ function NewBookingForm() {
           isPerSemester,
           tenggatPelaksanaan: isPerSemester ? tenggatPelaksanaan : undefined,
           semester: recurringText,
-          requiresYayasanApproval: selectedRoom.requiresYayasanApproval,
+          requiresYayasanApproval: selectedRooms.some((r) => r.requiresYayasanApproval || r.isSpecialRoom),
           isLeaderApproved: isInternalApproved,
           equipments: equipmentsList,
           logistik: combinedLogistik,
@@ -1004,225 +1013,33 @@ function NewBookingForm() {
       )}
 
       <form onSubmit={handleSubmit} noValidate className="space-y-8">
-        {/* STEP 1: ROOM & TIME SELECTION */}
+        {/* STEP 1: JADWAL & PEMILIHAN RUANGAN (Date-Time First Validation - Task 36) */}
         <div className="space-y-6 rounded-[18px_4px_18px_18px] border border-slate-200/90 bg-white p-6 shadow-card sm:p-8 dark:border-slate-700 dark:bg-slate-900">
           <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
             <div className="p-2 rounded-xl bg-emerald-50 text-yarsi-primary dark:bg-emerald-500/10 dark:text-emerald-400">
-              <Building2 className="w-5 h-5" />
+              <Calendar className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                1. Ruangan & Jadwal Pelaksanaan
+                1. Jadwal & Pemilihan Ruangan
               </h2>
               <p className="text-xs text-slate-400">
-                Pilih ruangan kampus YARSI dan tentukan tanggal serta rentang jam kegiatan
+                Tentukan tanggal dan jam kegiatan terlebih dahulu, lalu pilih ruangan kampus yang tersedia
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Room Selector */}
-            <div className="min-w-0 space-y-3" ref={roomSelectorRef}>
-              <label htmlFor="room-search" className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                Pilih Ruangan *
-              </label>
-
-              {roomsError ? (
-                <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-400" role="alert">
-                  <p className="font-bold">{roomsError}</p>
-                  <button type="button" onClick={() => void loadRooms()} className="mt-2 min-h-10 rounded-lg bg-white px-3 font-bold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100 dark:bg-slate-900 dark:text-rose-400 dark:ring-rose-500/30 dark:hover:bg-rose-500/15">
-                    Coba Lagi
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                    <div className="relative">
-                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                      <input
-                        ref={roomSearchInputRef}
-                        id="room-search"
-                        type="search"
-                        value={roomSearch}
-                        onChange={(event) => {
-                          setRoomSearch(event.target.value);
-                          setIsRoomMenuOpen(true);
-                          setActiveResultIndex(-1);
-                          clearFieldError('room');
-                        }}
-                        onFocus={() => setIsRoomMenuOpen(true)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'ArrowDown') {
-                            event.preventDefault();
-                            setIsRoomMenuOpen(true);
-                            setActiveResultIndex((index) => Math.min(index + 1, matchingRooms.length - 1));
-                          } else if (event.key === 'ArrowUp') {
-                            event.preventDefault();
-                            setActiveResultIndex((index) => Math.max(index - 1, 0));
-                          } else if (event.key === 'Enter' && activeResultIndex >= 0) {
-                            event.preventDefault();
-                            const room = matchingRooms[activeResultIndex];
-                            if (room && availabilityByRoom[room.id]?.state === 'available') {
-                              setRoomId(room.id);
-                              setRoomSearch(room.name);
-                              setIsRoomMenuOpen(false);
-                              clearFieldError('room');
-                            }
-                          } else if (event.key === 'Escape') {
-                            setIsRoomMenuOpen(false);
-                          }
-                        }}
-                        placeholder="Cari nama atau kode ruangan..."
-                        disabled={isRoomsLoading}
-                        role="combobox"
-                        aria-autocomplete="list"
-                        aria-expanded={isRoomMenuOpen}
-                        aria-controls="room-results"
-                        aria-activedescendant={activeResultIndex >= 0 ? `room-result-${matchingRooms[activeResultIndex]?.id}` : undefined}
-                        className={`w-full rounded-xl border py-3 pl-10 pr-10 text-xs font-medium outline-none transition-all disabled:cursor-wait disabled:opacity-60 sm:text-sm ${
-                          fieldErrors.room
-                            ? 'border-red-500 ring-2 ring-red-500 bg-red-50/40 text-red-900 placeholder:text-red-300 dark:border-rose-500 dark:ring-rose-500/40 dark:bg-rose-500/10 dark:text-rose-400'
-                            : 'border-slate-200 bg-slate-50 text-slate-900 focus:border-yarsi-primary focus:ring-2 focus:ring-yarsi-primary dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100'
-                        }`}
-                      />
-                      {roomSearch && (
-                        <button type="button" onClick={() => { setRoomSearch(''); setRoomId(''); clearFieldError('room'); }} className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200" aria-label="Hapus pencarian ruangan">
-                          <X className="h-4 w-4" aria-hidden="true" />
-                        </button>
-                      )}
-                    </div>
-                    <select
-                      value={selectedFloor}
-                      onChange={(event) => { setSelectedFloor(event.target.value); setIsRoomMenuOpen(true); }}
-                      aria-label="Filter lantai"
-                      className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-yarsi-primary focus:ring-2 focus:ring-yarsi-primary dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                    >
-                      <option value="all">Semua lantai</option>
-                      {floors.map((floor) => (
-                        <option key={floor} value={floor}>{formatFloorFilterLabel(floor)}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {fieldErrors.room && (
-                    <p className="text-[11px] font-semibold text-red-600 mt-1 dark:text-rose-400">
-                      {!selectedRoom
-                        ? 'Silakan pilih ruangan yang tersedia terlebih dahulu.'
-                        : 'Ruangan yang dipilih sedang tidak tersedia atau dalam verifikasi.'}
-                    </p>
-                  )}
-
-                  <label className="flex min-h-10 items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-                    <input
-                      type="checkbox"
-                      checked={showUnavailable}
-                      onChange={(event) => { setShowUnavailable(event.target.checked); setIsRoomMenuOpen(true); }}
-                      disabled={!hasCompleteSchedule || isAvailabilityLoading}
-                      className="h-4 w-4 rounded border-slate-300 text-yarsi-primary focus:ring-yarsi-primary disabled:cursor-not-allowed dark:border-slate-600 dark:text-emerald-400"
-                    />
-                    Tampilkan ruangan yang tidak tersedia
-                  </label>
-
-                  <div className="relative">
-                    {isRoomMenuOpen && (
-                      <div id="room-results" role="listbox" aria-label="Hasil pencarian ruangan" className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                        {isRoomsLoading ? (
-                          <p className="p-3 text-xs text-slate-500 dark:text-slate-400">Memuat daftar ruangan...</p>
-                        ) : isAvailabilityLoading ? (
-                          <p className="p-3 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">Memeriksa ketersediaan ruangan...</p>
-                        ) : matchingRooms.length === 0 ? (
-                          <p className="p-3 text-xs text-slate-500 dark:text-slate-400">
-                            {hasCompleteSchedule && !isAvailabilityLoading && !availabilityError
-                              ? 'Tidak ada ruangan yang tersedia pada waktu tersebut'
-                              : 'Ruangan tidak ditemukan'}
-                          </p>
-                        ) : (
-                          floors.map((floor) => {
-                            const floorRooms = matchingRooms.filter((room) => (room.floorName || String(room.floor)) === floor);
-                            if (floorRooms.length === 0) return null;
-                            return (
-                              <div key={floor} className="py-1">
-                                <p className="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">{`Lantai ${floor}`}</p>
-                                {floorRooms.map((room) => {
-                                  const resultIndex = matchingRooms.findIndex((item) => item.id === room.id);
-                                  const availability = availabilityByRoom[room.id];
-                                  const isAvailable = availability?.state === 'available';
-                                  const status = !hasCompleteSchedule
-                                    ? 'Pilih tanggal dan waktu untuk melihat ketersediaan'
-                                    : isAvailabilityLoading
-                                      ? 'Memeriksa ketersediaan...'
-                                      : isAvailable
-                                        ? 'Tersedia'
-                                        : availability?.state === 'unknown'
-                                          ? 'Ketersediaan belum dapat diverifikasi'
-                                          : unavailableLabel(availability);
-                                  return (
-                                    <button
-                                      key={room.id}
-                                      id={`room-result-${room.id}`}
-                                      type="button"
-                                      role="option"
-                                      aria-selected={room.id === roomId}
-                                      aria-disabled={!isAvailable}
-                                      disabled={!isAvailable}
-                                      onMouseEnter={() => setActiveResultIndex(resultIndex)}
-                                      onClick={() => {
-                                        setRoomId(room.id);
-                                        setRoomSearch(room.name);
-                                        setIsRoomMenuOpen(false);
-                                        clearFieldError('room');
-                                      }}
-                                      className={`flex w-full items-start justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-xs transition-colors ${isAvailable
-                                          ? 'text-slate-800 hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none dark:text-slate-200 dark:hover:bg-emerald-500/10 dark:focus:bg-emerald-500/10'
-                                          : 'cursor-not-allowed text-slate-400 opacity-75'
-                                        } ${activeResultIndex === resultIndex ? 'bg-emerald-50 dark:bg-emerald-500/10' : ''}`}
-                                    >
-                                      <span className="min-w-0">
-                                        <span className="block truncate font-bold">{room.name}</span>
-                                        <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
-                                          {[room.code, formatFloor(room), room.capacity !== null ? `${room.capacity} orang` : null].filter(Boolean).join(' · ')}
-                                        </span>
-                                      </span>
-                                      <span className={`shrink-0 text-[10px] font-bold ${isAvailable ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-500 dark:text-slate-400'}`}>{status}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {availabilityError && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-400" role="alert">
-                      <span>{availabilityError}</span>
-                      <button type="button" onClick={refreshAvailability} className="min-h-9 shrink-0 rounded-lg bg-white px-3 font-bold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100 dark:bg-slate-900 dark:text-rose-400 dark:ring-rose-500/30 dark:hover:bg-rose-500/15">Coba Lagi</button>
-                    </div>
-                  )}
-
-                  {selectedRoom && (
-                    <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-700 dark:bg-slate-800/60">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="font-bold text-slate-800 dark:text-slate-200">{selectedRoom.name}</p>
-                          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                            {[selectedRoom.code, formatFloor(selectedRoom), selectedRoom.capacity !== null ? `${selectedRoom.capacity} orang` : null].filter(Boolean).join(' · ')}
-                          </p>
-                        </div>
-                        <span className={`shrink-0 rounded border px-2 py-0.5 text-[10px] font-bold ${selectedRoomAvailability?.state === 'available' ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}`}>
-                          {!hasCompleteSchedule ? 'Belum diperiksa' : selectedRoomAvailability?.state === 'available' ? 'Tersedia' : selectedRoomAvailability?.state === 'unavailable' ? unavailableLabel(selectedRoomAvailability) : 'Belum diverifikasi'}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            {/* Date & Time Selectors */}
+            {/* 1.1 JADWAL PELAKSANAAN (Date & Time First Validation - Task 36) */}
             <div className="space-y-4">
+              <div className="flex items-center gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                <span className="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 text-[11px] font-bold">
+                  1
+                </span>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                  Tentukan Jadwal & Waktu Kegiatan
+                </h3>
+              </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1 dark:text-slate-300">
                   Tanggal Pelaksanaan *
@@ -1592,40 +1409,87 @@ function NewBookingForm() {
                   </div>
                 )}
               </div>
+            </div>
 
+            {/* 1.2 PEMILIHAN RUANGAN KAMPUS (MULTI-ROOM) - Terkunci hingga jadwal lengkap */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                <span className="flex items-center justify-center w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 text-[11px] font-bold">
+                  2
+                </span>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                  Pilih Ruangan Kampus
+                </h3>
+              </div>
+
+              {/* Status Header Notification */}
               {!hasCompleteSchedule ? (
-                <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
-                  <Clock className="h-5 w-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                  <Lock className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
                   <div>
-                    <p className="font-bold text-slate-800 dark:text-slate-200">Ketersediaan belum diperiksa</p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300">Pilih tanggal dan waktu untuk melihat ketersediaan</p>
+                    <p className="font-bold text-amber-950 dark:text-amber-300">Pemilihan Ruangan Terkunci</p>
+                    <p className="text-[11px] text-amber-800 dark:text-amber-400 mt-0.5 leading-relaxed">
+                      Tentukan tanggal dan rentang jam kegiatan di sebelah kiri terlebih dahulu untuk membuka daftar ruangan yang tersedia bebas bentrok jadwal.
+                    </p>
                   </div>
                 </div>
-              ) : isAvailabilityLoading ? (
-                <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100" aria-live="polite">
-                  <Clock className="h-5 w-5 shrink-0 animate-pulse text-yarsi-primary dark:text-emerald-400" aria-hidden="true" />
+              ) : isRoomsLoading ? (
+                <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin text-yarsi-primary dark:text-emerald-400" />
                   <div>
-                    <p className="font-bold text-emerald-950 dark:text-emerald-400">Memeriksa ketersediaan ruangan</p>
-                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300">Status tersedia akan ditampilkan setelah pemeriksaan selesai.</p>
+                    <p className="font-bold text-emerald-950 dark:text-emerald-400">Memeriksa Ketersediaan Ruangan...</p>
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                      Hanya menampilkan ruangan yang bebas bentrok pada slot waktu terpilih.
+                    </p>
                   </div>
                 </div>
-              ) : selectedRoomAvailability?.state === 'available' ? (
-                <div className="flex items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-100">
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
+              ) : (
+                <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-300 bg-emerald-50/80 p-3.5 text-xs text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-100">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                   <div>
-                    <p className="font-bold text-emerald-950 dark:text-emerald-400">Ruangan tersedia</p>
-                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300">Ketersediaan diperiksa langsung dari sistem penjadwalan.</p>
+                    <p className="font-bold text-emerald-950 dark:text-emerald-400">
+                      Tersedia {rooms.length} Ruangan Bebas Bentrok
+                    </p>
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                      Daftar ruangan di bawah otomatis terfilter hanya untuk yang kosong pada jadwal ini.
+                    </p>
                   </div>
                 </div>
-              ) : selectedRoom && selectedRoomAvailability?.state === 'unavailable' ? (
-                <div className="flex items-start gap-2.5 rounded-2xl border-2 border-rose-300 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-500/50 dark:bg-rose-500/10 dark:text-rose-400" role="alert">
-                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-                  <div>
-                    <p className="font-black text-rose-950 dark:text-rose-300">{unavailableLabel(selectedRoomAvailability)}</p>
-                    <p className="mt-0.5 text-[11px] text-rose-800 dark:text-rose-300">Pilih ruangan lain atau ganti jam kegiatan agar permohonan dapat disubmit.</p>
+              )}
+
+              {/* Multi-Room Selector (Task 32 & Task 36) */}
+              <div className="min-w-0" ref={roomSelectorRef}>
+                {roomsError ? (
+                  <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-400" role="alert">
+                    <p className="font-bold">{roomsError}</p>
+                    <button type="button" onClick={() => void loadRooms()} className="mt-2 min-h-10 rounded-lg bg-white px-3 font-bold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100 dark:bg-slate-900 dark:text-rose-400 dark:ring-rose-500/30 dark:hover:bg-rose-500/15">
+                      Coba Lagi
+                    </button>
                   </div>
-                </div>
-              ) : null}
+                ) : (
+                  <RoomSelector
+                    rooms={rooms}
+                    selectedRoomIds={selectedRoomIds}
+                    onChange={(ids) => {
+                      setSelectedRoomIds(ids);
+                      if (ids.length > 0) {
+                        setRoomId(ids[0]);
+                        clearFieldError('room');
+                      } else {
+                        setRoomId('');
+                      }
+                    }}
+                    disabled={!hasCompleteSchedule || isRoomsLoading}
+                    disabledMessage="Tentukan tanggal dan jam pelaksanaan terlebih dahulu untuk membuka pemilihan ruangan yang tersedia."
+                    error={Boolean(fieldErrors.room)}
+                  />
+                )}
+                {fieldErrors.room && (
+                  <p className="text-[11px] font-semibold text-red-600 mt-1 dark:text-rose-400">
+                    Minimal satu ruangan kampus harus dipilih.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1641,7 +1505,7 @@ function NewBookingForm() {
                 2. Informasi Kegiatan
               </h2>
               <p className="text-xs text-slate-400">
-                Jelaskan kegiatan dan unit pengusul agar proses verifikasi lebih cepat
+                Jelaskan kegiatan dan Fakultas / Unit pengusul agar proses verifikasi lebih cepat
               </p>
             </div>
           </div>
@@ -1768,7 +1632,7 @@ function NewBookingForm() {
 
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-slate-700 mb-1 dark:text-slate-300">
-                  Organisasi / Unit Pengusul *
+                  Fakultas / Unit *
                 </label>
                 <input
                   ref={orgInputRef}
@@ -1778,7 +1642,7 @@ function NewBookingForm() {
                     setUserOrganization(e.target.value);
                     if (e.target.value.trim()) clearFieldError('userOrganization');
                   }}
-                  placeholder="Contoh: BEM Fakultas Teknologi Informasi"
+                  placeholder="Pilih / Masukkan Fakultas atau Unit Kerja"
                   className={`w-full px-3.5 py-2.5 text-xs sm:text-sm font-medium border rounded-xl focus:outline-none transition-all ${
                     fieldErrors.userOrganization
                       ? 'border-red-500 ring-2 ring-red-500 bg-red-50/40 text-red-900 placeholder:text-red-300 dark:border-rose-500 dark:ring-rose-500/40 dark:bg-rose-500/10 dark:text-rose-400'
@@ -1786,15 +1650,20 @@ function NewBookingForm() {
                   }`}
                 />
                 {fieldErrors.userOrganization && (
-                  <p className="text-[11px] font-semibold text-red-600 mt-1 dark:text-rose-400">Organisasi / Unit pengusul kegiatan wajib diisi.</p>
+                  <p className="text-[11px] font-semibold text-red-600 mt-1 dark:text-rose-400">
+                    Fakultas / Unit pengusul kegiatan wajib diisi.
+                  </p>
                 )}
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 dark:text-slate-300">
-                Deskripsi Singkat Acara & Kebutuhan Ruangan *
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Keterangan (Opsional)
+                </label>
+                <span className="text-[11px] text-slate-400 font-medium">Opsional</span>
+              </div>
               <textarea
                 ref={descriptionInputRef}
                 rows={3}
@@ -1803,16 +1672,12 @@ function NewBookingForm() {
                   setDescription(e.target.value);
                   if (e.target.value.trim()) clearFieldError('description');
                 }}
-                placeholder="Tuliskan tujuan acara, susunan pembicara, dan catatan teknis pendukung..."
-                className={`w-full px-3.5 py-2.5 text-xs sm:text-sm font-medium border rounded-xl focus:outline-none transition-all ${
-                  fieldErrors.description
-                    ? 'border-red-500 ring-2 ring-red-500 bg-red-50/40 text-red-900 placeholder:text-red-300 dark:border-rose-500 dark:ring-rose-500/40 dark:bg-rose-500/10 dark:text-rose-400'
-                    : 'border-slate-200 bg-slate-50 text-slate-900 focus:ring-2 focus:ring-yarsi-primary dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100'
-                }`}
+                placeholder="Tuliskan tujuan acara, susunan pembicara, dan catatan teknis pendukung (opsional)..."
+                className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-medium border rounded-xl focus:outline-none transition-all border-slate-200 bg-slate-50 text-slate-900 focus:ring-2 focus:ring-yarsi-primary dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100"
               />
-              {fieldErrors.description && (
-                <p className="text-[11px] font-semibold text-red-600 mt-1 dark:text-rose-400">Deskripsi kegiatan wajib diisi.</p>
-              )}
+              <p className="text-[11px] text-slate-400 mt-1">
+                Keterangan atau catatan tambahan mengenai kegiatan (opsional, dapat dikosongkan).
+              </p>
             </div>
           </div>
         </div>

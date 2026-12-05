@@ -58,10 +58,12 @@ export default function AdminLayout({
 
   return (
     <div className="min-h-screen bg-[#f5f8f6] dark:bg-[#0b1120]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="flex flex-col lg:flex-row gap-8 items-start">
           <AdminSidebar />
-          <main className="flex-1 w-full overflow-hidden">{children}</main>
+          <main className="flex-1 w-full min-w-0 pr-1">
+            {children}
+          </main>
         </div>
       </div>
     </div>

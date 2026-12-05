@@ -21,8 +21,12 @@ export class FacilitiesController {
   constructor(private readonly facilitiesService: FacilitiesService) {}
 
   @Get()
-  async findAll(@Query('onlyActive') onlyActive?: string) {
-    return this.facilitiesService.findAll(onlyActive === 'true');
+  async findAll(
+    @Query('onlyActive') onlyActive?: string,
+    @Query('isActive') isActive?: string,
+  ) {
+    const filterActive = onlyActive === 'true' || isActive === 'true';
+    return this.facilitiesService.findAll(filterActive);
   }
 
   @Get(':id')

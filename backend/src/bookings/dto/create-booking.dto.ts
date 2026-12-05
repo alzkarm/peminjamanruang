@@ -32,9 +32,29 @@ export class CreateBookingLogistikDto {
 }
 
 export class CreateBookingDto {
-  @IsNotEmpty({ message: 'ID Ruangan wajib diisi.' })
+  @IsOptional()
   @IsString()
-  roomId: string;
+  roomId?: string;
+
+  @IsOptional()
+  @IsArray({ message: 'Daftar ID Ruangan harus berupa array teks.' })
+  @IsString({ each: true, message: 'Setiap ID Ruangan harus berupa teks valid.' })
+  @Transform(({ value, obj }) => {
+    if (typeof value === 'string') {
+      try {
+        const parsed = JSON.parse(value);
+        if (Array.isArray(parsed)) return parsed;
+        return [parsed];
+      } catch {
+        return [value];
+      }
+    }
+    if ((!value || (Array.isArray(value) && value.length === 0)) && obj?.roomId) {
+      return [obj.roomId];
+    }
+    return value;
+  })
+  roomIds?: string[];
 
   @IsNotEmpty({ message: 'Judul kegiatan wajib diisi.' })
   @IsString()

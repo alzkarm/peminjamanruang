@@ -59,6 +59,18 @@ export class QueryRoomDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @IsOptional()
+  @IsString()
+  startTime?: string;
+
+  @IsOptional()
+  @IsString()
+  endTime?: string;
+
+  @IsOptional()
+  @IsString()
+  dates?: string;
 }
 
 export class UpdateRoomDto {

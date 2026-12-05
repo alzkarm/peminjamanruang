@@ -306,6 +306,7 @@ export const useAppStore = create<AppState>()(
           const created = await bookingsApi.create(
             {
               roomId: bookingData.roomId,
+              roomIds: bookingData.roomIds,
               title: bookingData.title,
               activityType: mapFrontendCategoryToBackendActivityType(bookingData.category),
               startTime: startIso,

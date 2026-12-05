@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useAppStore } from '@/lib/store';
+import { bookingsApi } from '@/lib/api';
 import { Booking, BookingStatus } from '@/lib/types';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Modal } from '@/components/common/Modal';
@@ -35,6 +36,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  Loader2,
 } from 'lucide-react';
 
 interface BookingGroup {
@@ -86,6 +88,20 @@ export default function AdminApprovalsPage() {
     url: string;
     title: string;
   }>({ isOpen: false, url: '', title: '' });
+
+  // Download PDF Form Permohonan state & handler (Task 35)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
+  const handleDownloadForm = async (bookingId: string) => {
+    try {
+      setDownloadingId(bookingId);
+      await bookingsApi.downloadForm(bookingId);
+    } catch (err: any) {
+      alert(err.message || 'Gagal mengunduh form permohonan.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   // Dua tahap: admin verifikasi antrean PENDING -> VERIFIED; superadmin approval final VERIFIED -> APPROVED.
   const matchesSearch = (b: Booking) =>
@@ -281,12 +297,19 @@ export default function AdminApprovalsPage() {
     setReturnNotes('');
   };
 
-  const handleBulkApprove = () => {
-    const bulkNote = currentUser?.role === 'superadmin' ? 'Disetujui final melalui bulk approval' : 'Diverifikasi melalui bulk approval';
-    selectedIds.forEach((id) => {
-      approveBookingLPF(id, bulkNote, currentUser?.name || 'Admin', false);
-    });
-    setSelectedIds([]);
+  const handleBulkApprove = async () => {
+    if (selectedIds.length === 0) return;
+    const isSuper = currentUser?.role === 'superadmin';
+    const targetStatus = isSuper ? 'APPROVED' : 'VERIFIED';
+    const bulkNote = isSuper ? 'Disetujui final melalui bulk approval' : 'Diverifikasi melalui bulk approval';
+    try {
+      await bookingsApi.updateBatchStatus(selectedIds, targetStatus, bulkNote);
+      await fetchBookings();
+      setSelectedIds([]);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Gagal memproses persetujuan massal.';
+      alert(msg);
+    }
   };
 
   const toggleGroupExpand = (groupId: string) => {
@@ -331,7 +354,7 @@ export default function AdminApprovalsPage() {
       </header>
 
       {/* Filter Tabs, Grouping Toggle & Search */}
-      <div className="sticky top-[104px] z-20 flex flex-col justify-between gap-3 rounded-[14px_3px_14px_14px] border border-slate-200/80 bg-white/95 p-3 shadow-[0_14px_30px_-24px_rgba(15,23,42,0.5)] backdrop-blur sm:flex-row sm:items-center sm:p-4 dark:border-slate-700 dark:bg-slate-900/95">
+      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-xs sm:flex-row sm:items-center sm:p-4 dark:border-slate-700 dark:bg-slate-900">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           <button
             type="button"
@@ -518,10 +541,28 @@ export default function AdminApprovalsPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-y-1 gap-x-4 text-xs text-slate-600 dark:text-slate-300">
-                      <span className="font-semibold text-slate-800 flex items-center gap-1 dark:text-slate-200">
-                        <Building2 className="w-4 h-4 text-yarsi-primary dark:text-emerald-400" />
-                        <span>{booking.roomName} (Lt. {booking.floor})</span>
-                      </span>
+                      {booking.rooms && booking.rooms.length > 1 ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-slate-800 flex items-center gap-1 dark:text-slate-200">
+                            <Building2 className="w-4 h-4 text-yarsi-primary dark:text-emerald-400" />
+                            <span>{booking.rooms.length} Ruangan:</span>
+                          </span>
+                          {booking.rooms.map((r) => (
+                            <span
+                              key={r.id}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-50 text-emerald-900 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-200 dark:border-emerald-500/40"
+                            >
+                              <span>{r.name}</span>
+                              <span className="text-slate-500 font-normal">Lt.{r.floor || 1}</span>
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="font-semibold text-slate-800 flex items-center gap-1 dark:text-slate-200">
+                          <Building2 className="w-4 h-4 text-yarsi-primary dark:text-emerald-400" />
+                          <span>{booking.roomName} (Lt. {booking.floor})</span>
+                        </span>
+                      )}
 
                       <span className="flex items-center gap-1">
                         <Calendar className="w-4 h-4 text-yarsi-primary dark:text-emerald-400" />
@@ -710,8 +751,12 @@ export default function AdminApprovalsPage() {
                       </p>
                       <p className="font-bold text-slate-900 text-sm dark:text-slate-100">{booking.userName}</p>
                       <p className="text-slate-500 font-mono text-[11px] dark:text-slate-400">
-                        {booking.userNimNidn} • {booking.userOrganization}
+                        {booking.userNimNidn}
                       </p>
+                      <div className="pt-0.5">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Fakultas / Unit:</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">{booking.userOrganization || '-'}</span>
+                      </div>
                       <p className="text-slate-600 flex items-center gap-1 mt-1 dark:text-slate-300">
                         <Phone className="w-3 h-3 text-emerald-600" />
                         <span>{booking.userPhone}</span>
@@ -790,6 +835,24 @@ export default function AdminApprovalsPage() {
                         {booking.lpfNotes && <p className="italic">"{booking.lpfNotes}"</p>}
                       </div>
                     )}
+
+                    {/* Unduh Form Permohonan Button (Task 35) */}
+                    <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700">
+                      <button
+                        type="button"
+                        disabled={downloadingId === booking.id}
+                        onClick={() => handleDownloadForm(booking.id)}
+                        className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-bold text-xs shadow-xs transition-all dark:bg-emerald-950/40 dark:border-emerald-600/50 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
+                        title="Unduh Form Permohonan Resmi (PDF)"
+                      >
+                        {downloadingId === booking.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <FileText className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        )}
+                        <span>{downloadingId === booking.id ? 'Mengunduh...' : 'Unduh Form Permohonan'}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

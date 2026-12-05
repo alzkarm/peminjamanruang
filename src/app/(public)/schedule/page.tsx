@@ -37,7 +37,7 @@ function ScheduleContent() {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto min-w-0 space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <div className="w-full max-w-6xl mx-auto min-w-0 space-y-6 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       {/* Top Banner */}
       <div className="relative flex flex-col gap-5 overflow-hidden rounded-[18px_4px_18px_18px] border border-emerald-900/15 bg-white p-5 shadow-sm sm:p-7 md:flex-row md:items-center md:justify-between dark:bg-slate-900">
         <div className="absolute inset-y-0 left-0 w-1.5 bg-yarsi-primary" aria-hidden="true" />

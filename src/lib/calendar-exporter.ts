@@ -42,7 +42,7 @@ export function getGoogleCalendarUrl(booking: Booking): string {
     const details = encodeURIComponent(
       `Kode Peminjaman: ${booking.bookingCode}\n` +
       `Peminjam: ${booking.userName} (${booking.userNimNidn || '-'})\n` +
-      `Unit/Organisasi: ${booking.userOrganization || booking.department || '-'}\n` +
+      `Fakultas / Unit: ${booking.userOrganization || booking.department || '-'}\n` +
       `Ruangan: ${booking.roomName} (Lt. ${booking.floor})\n` +
       `Kegiatan: ${booking.title}\n` +
       `Verifikasi Dokumen: ${(process.env.NEXT_PUBLIC_SITE_URL || 'https://siperu.yarsi.ac.id').replace(/\/$/, '')}/verify/${booking.passToken || booking.bookingCode}\n\n` +

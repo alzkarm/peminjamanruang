@@ -49,6 +49,8 @@ export class SchedulingService {
         isAvailable: false,
         room,
         conflict: {
+          id: maintenance.id,
+          title: `Pemeliharaan: ${maintenance.title}`,
           startTime: maintenance.startTime,
           endTime: maintenance.endTime,
           status: 'MAINTENANCE',
@@ -59,7 +61,10 @@ export class SchedulingService {
     // Cek konflik jadwal: PENDING, RECOMMENDED, dan APPROVED memblokir slot agar tidak terjadi bentrok
     const conflict = await executor.booking.findFirst({
       where: {
-        roomId,
+        OR: [
+          { roomId },
+          { rooms: { some: { id: roomId } } },
+        ],
         ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
         status: { in: BLOCKING_BOOKING_STATUSES },
         AND: [
@@ -91,7 +96,11 @@ export class SchedulingService {
     if (!availability.isAvailable) {
       throw new ConflictException({
         code: 'BOOKING_CONFLICT',
-        message: 'Jadwal ruangan sudah tidak tersedia.',
+        message: `Jadwal ruangan '${availability.room.name}' sudah tidak tersedia atau bentrok dengan kegiatan lain.`,
+        room: {
+          id: availability.room.id,
+          name: availability.room.name,
+        },
         conflict: {
           id: availability.conflict.id,
           title: availability.conflict.title,
@@ -103,6 +112,21 @@ export class SchedulingService {
     }
 
     return availability;
+  }
+
+  async assertAllAvailable(
+    roomIds: string[],
+    startTime: Date,
+    endTime: Date,
+    excludeBookingId?: string,
+    executor: PrismaExecutor = this.prisma,
+  ) {
+    const results = [];
+    for (const rid of roomIds) {
+      const res = await this.assertAvailable(rid, startTime, endTime, excludeBookingId, executor);
+      results.push(res);
+    }
+    return results;
   }
 
   async inSerializableTransaction<T>(

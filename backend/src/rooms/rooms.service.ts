@@ -13,7 +13,60 @@ export class RoomsService {
   ) {}
 
   async findAll(query: QueryRoomDto) {
-    const { floorId, isSpecialRoom, search } = query;
+    const { floorId, isSpecialRoom, search, startTime, endTime, dates } = query;
+
+    const slots: Array<{ start: Date; end: Date }> = [];
+    if (startTime && endTime) {
+      if (dates) {
+        const dateList = dates.split(',').map((d) => d.trim()).filter(Boolean);
+        for (const d of dateList) {
+          const sTime = startTime.includes('T') ? startTime.split('T')[1].slice(0, 5) : startTime.trim();
+          const eTime = endTime.includes('T') ? endTime.split('T')[1].slice(0, 5) : endTime.trim();
+          const sFormatted = sTime.length === 5 ? `${sTime}:00` : sTime;
+          const eFormatted = eTime.length === 5 ? `${eTime}:00` : eTime;
+          const start = new Date(`${d}T${sFormatted}+07:00`);
+          const end = new Date(`${d}T${eFormatted}+07:00`);
+          if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start < end) {
+            slots.push({ start, end });
+          }
+        }
+      } else {
+        const start = new Date(startTime);
+        const end = new Date(endTime);
+        if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start < end) {
+          slots.push({ start, end });
+        }
+      }
+    }
+
+    const slotConditions = slots.map((slot) => ({
+      bookings: {
+        none: {
+          status: { in: BLOCKING_BOOKING_STATUSES },
+          AND: [
+            { startTime: { lt: slot.end } },
+            { endTime: { gt: slot.start } },
+          ],
+        },
+      },
+      multiBookings: {
+        none: {
+          status: { in: BLOCKING_BOOKING_STATUSES },
+          AND: [
+            { startTime: { lt: slot.end } },
+            { endTime: { gt: slot.start } },
+          ],
+        },
+      },
+      maintenances: {
+        none: {
+          AND: [
+            { startTime: { lt: slot.end } },
+            { endTime: { gt: slot.start } },
+          ],
+        },
+      },
+    }));
 
     return this.prisma.room.findMany({
       where: {
@@ -28,6 +81,7 @@ export class RoomsService {
               ],
             }
           : {}),
+        ...(slotConditions.length > 0 ? { AND: slotConditions } : {}),
       },
       include: {
         floor: true,
@@ -233,6 +287,9 @@ export class RoomsService {
 
   async getRecentSubmissions(limit = 5) {
     const bookings = await this.prisma.booking.findMany({
+      where: {
+        status: { in: [BookingStatus.APPROVED, BookingStatus.VERIFIED, BookingStatus.PENDING] },
+      },
       take: limit,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -300,7 +357,7 @@ export class RoomsService {
       where: {
         isActive: true,
         ...(minCapacity ? { capacity: { gte: Number(minCapacity) } } : {}),
-        ...(building ? { building: { contains: building, mode: 'insensitive' } } : {}),
+        ...(building ? { building: { contains: building } } : {}),
       },
       include: {
         floor: true,

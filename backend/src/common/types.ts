@@ -13,6 +13,8 @@ export enum BookingStatus {
   RETURNED = 'RETURNED',
   CANCELED = 'CANCELED',
   EXPIRED = 'EXPIRED',
+  RESCHEDULE_PENDING = 'RESCHEDULE_PENDING',
+  NO_SHOW = 'NO_SHOW',
 }
 
 export enum ActivityType {

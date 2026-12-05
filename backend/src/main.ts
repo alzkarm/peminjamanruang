@@ -35,6 +35,24 @@ async function bootstrap() {
     fs.mkdirSync(uploadDir, { recursive: true });
   }
 
+  // Compatibility for reverse proxies (e.g. Apache ProxyPass /api/ -> :4000/)
+  // that strip the '/api' prefix before forwarding to NestJS.
+  app.use((req: any, _res: any, next: () => void) => {
+    if (typeof req.url === 'string') {
+      const normalized = req.url.replace(/^\/+/, '/');
+      if (
+        normalized !== '/api' &&
+        !normalized.startsWith('/api/') &&
+        !normalized.startsWith('/api?')
+      ) {
+        req.url = `/api${normalized === '/' ? '' : normalized}`;
+      } else if (normalized !== req.url) {
+        req.url = normalized;
+      }
+    }
+    next();
+  });
+
   // Global Prefix
   app.setGlobalPrefix('api');
 
@@ -80,7 +98,7 @@ async function bootstrap() {
   logger.log(`=======================================================`);
   logger.log(`🚀 SIPERU YARSI Backend running on: http://localhost:${port}/api`);
   logger.log(`🌐 Mode: ${currentEnv.toUpperCase()}`);
-  logger.log(`📦 Database ORM: Prisma Client (PostgreSQL)`);
+  logger.log(`📦 Database ORM: Prisma Client (MariaDB / MySQL)`);
   logger.log(`🔐 Authentication: Passport-JWT & LDAP YARSI SSO`);
   logger.log(`=======================================================`);
 }

@@ -65,6 +65,11 @@ const LOCAL_STORAGE_KEY = 'siperu_cbt_seat_bookings_v1';
 export default function CbtRoomPage() {
   const { currentUser } = useAppStore();
 
+  const isAdmin =
+    currentUser?.role === 'admin' ||
+    currentUser?.role === 'superadmin' ||
+    currentUser?.role === 'admin_lpf';
+
   // Active CBT Room selection (A or B)
   const [selectedRoomId, setSelectedRoomId] = useState<CbtRoomId>('cbt-a');
   const activeRoomConfig = CBT_ROOMS[selectedRoomId];
@@ -238,6 +243,10 @@ export default function CbtRoomPage() {
   };
 
   const handleUpdateStatus = async (bookingId: string, newStatus: 'APPROVED' | 'REJECTED' | 'PENDING') => {
+    if (!isAdmin) {
+      setError('Hanya Admin atau Superadmin yang berwenang mengubah status persetujuan CBT.');
+      return;
+    }
     try {
       try {
         await cbtRoomApi.updateBookingStatus(bookingId, newStatus);
@@ -388,8 +397,8 @@ export default function CbtRoomPage() {
                       <th className="px-3 py-2.5">Rentang Kursi</th>
                       <th className="px-3 py-2.5">Total Kursi</th>
                       <th className="px-3 py-2.5">Status</th>
-                      <th className="px-3 py-2.5">Pemohon</th>
-                      <th className="px-3 py-2.5 rounded-r-lg text-right">Aksi Admin</th>
+                      <th className={`px-3 py-2.5 ${!isAdmin ? 'rounded-r-lg' : ''}`}>Pemohon</th>
+                      {isAdmin && <th className="px-3 py-2.5 rounded-r-lg text-right">Aksi Admin</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -398,10 +407,6 @@ export default function CbtRoomPage() {
                       const count = b.seatEnd - b.seatStart + 1;
                       const bStatus = b.status || 'PENDING';
                       const isApproved = bStatus === 'APPROVED';
-                      const isAdmin =
-                        currentUser?.role === 'admin' ||
-                        currentUser?.role === 'superadmin' ||
-                        currentUser?.role === 'admin_lpf';
                       const isOwner = Boolean(currentUser?.id && b.userId === currentUser.id);
                       const canViewDetails = isAdmin || isOwner;
 
@@ -455,28 +460,30 @@ export default function CbtRoomPage() {
                           <td className="px-3 py-3 text-slate-500 dark:text-slate-400">
                             {canViewDetails ? (b.user?.fullName || 'Pengguna Terdaftar') : 'Identitas Terproteksi'}
                           </td>
-                          <td className="px-3 py-3 text-right">
-                            {!isApproved ? (
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateStatus(b.id, 'APPROVED')}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10.5px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition active:scale-95 dark:hover:bg-emerald-500"
-                                title="Setujui permohonan ini agar warna kursi berubah menjadi warna fakultas"
-                              >
-                                <CheckCircle2 className="w-3 h-3" />
-                                <span>ACC / Setujui</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateStatus(b.id, 'PENDING')}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold text-slate-500 hover:text-amber-800 hover:bg-amber-50 border border-slate-200 transition dark:text-slate-400 dark:hover:text-amber-400 dark:hover:bg-amber-500/10 dark:border-slate-700"
-                                title="Kembalikan status ke Pending (Kuning)"
-                              >
-                                <span>Batal ACC</span>
-                              </button>
-                            )}
-                          </td>
+                          {isAdmin && (
+                            <td className="px-3 py-3 text-right">
+                              {!isApproved ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateStatus(b.id, 'APPROVED')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10.5px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition active:scale-95 dark:hover:bg-emerald-500"
+                                  title="Setujui permohonan ini agar warna kursi berubah menjadi warna fakultas"
+                                >
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  <span>ACC / Setujui</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateStatus(b.id, 'PENDING')}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold text-slate-500 hover:text-amber-800 hover:bg-amber-50 border border-slate-200 transition dark:text-slate-400 dark:hover:text-amber-400 dark:hover:bg-amber-500/10 dark:border-slate-700"
+                                  title="Kembalikan status ke Pending (Kuning)"
+                                >
+                                  <span>Batal ACC</span>
+                                </button>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

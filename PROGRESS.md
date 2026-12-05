@@ -185,3 +185,32 @@ Dokumen ini mencatat perkembangan sistem peminjaman ruangan kampus YARSI.
 - Alasan desain: combobox tetap berada dalam normal document flow dengan tinggi maksimum dan scroll internal agar 203 room dapat ditelusuri tanpa menutupi field jadwal atau membuat overflow horizontal.
 - File terkait: `src/app/(user)/dashboard/booking/new/page.tsx`, `src/lib/api.ts`, `src/lib/types.ts`, `src/lib/utils.ts`, `src/lib/store.ts`, dan `PROGRESS.md`.
 - Verifikasi: frontend typecheck PASS, Next.js production build PASS (13/13 route), dan test scheduling backend PASS (2 suite, 10 test). `npm run lint` membuka wizard konfigurasi ESLint karena konfigurasi belum ada, sehingga tidak dijalankan dan tidak ada konfigurasi/dependency baru dibuat.
+
+## Audit & Cross-Check Menyeluruh Sistem (Keamanan, Backend, Frontend, Proses Bisnis) — 14 Oktober 2026
+
+- **Sinkronisasi Enum BookingStatus di Backend**:
+  - Menambahkan nilai `RESCHEDULE_PENDING` dan `NO_SHOW` ke enum DTO `BookingStatus` di `backend/src/common/types.ts` agar selaras 100% dengan Prisma schema. Menghindari penolakan HTTP 400 Bad Request saat filter status valid dieksekusi melalui endpoint query.
+- **Penguatan Siklus Hidup Booking & State Machine**:
+  - Booking berstatus terminal (`CANCELED`, `EXPIRED`, `NO_SHOW`) kini diproteksi dari mutasi status di `backend/src/bookings/bookings.service.ts`.
+  - Pembersihan field `rescheduleReason` (`null`) saat permohonan reschedule ditolak atau dibatalkan baik via dashboard admin maupun tautan quick action.
+  - Parsing tanggal dan jam pada permohonan reschedule distandarkan menggunakan zona waktu WIB (`Asia/Jakarta`, format eksplisit `+07:00`) untuk mencegah selisih jam di lingkungan server UTC.
+  - Notifikasi otomatis kepada pemohon ditambahkan saat booking kedaluwarsa (`EXPIRED`) atau ditandai tidak hadir (`NO_SHOW`), disertai cron job `@Cron('0 */30 * * * *')` untuk evaluasi kedaluwarsa otomatis secara berkala.
+- **Penyaringan Data Publik Beranda (Hero Banner)**:
+  - Query `getRecentSubmissions` di `backend/src/rooms/rooms.service.ts` difilter ketat hanya untuk booking aktif (`APPROVED`, `VERIFIED`, `PENDING`), mencegah permohonan yang ditolak atau dibatalkan muncul pada banner publik beranda.
+- **Pencegahan Error Null Reference pada Pemeliharaan Ruangan**:
+  - Menambahkan properti `id` dan `title` pada deteksi jadwal pemeliharaan di `backend/src/scheduling/scheduling.service.ts` agar pemanggilan `assertAvailable` tidak menghasilkan properti bernilai `undefined`.
+- **Penutupan Celah Akses & Otorisasi Ruang CBT**:
+  - Di `src/app/(public)/cbt-room/page.tsx`, kolom persetujuan serta tombol "ACC / Setujui" & "Batal ACC" yang sebelumnya tampak oleh tamu publik kini dibatasi ketat hanya untuk Admin/Superadmin.
+  - Handler aksi dilengkapi verifikasi peran autentikasi dan fallback simulasi approval lokal dihapus untuk mencegah manipulasi data di sisi browser pengguna non-admin.
+- **Persetujuan Massal Atomik**:
+  - Di `src/app/(admin)/admin/approvals/page.tsx`, `handleBulkApprove` diperbaiki dari pemanggilan paralel satu per satu tanpa penanganan `await` menjadi transaksi batch atomik via `bookingsApi.updateBatchStatus(...)`.
+- **Penyederhanaan Navigasi Peran Manajerial**:
+  - Di `src/middleware.ts`, pengalihan peran manajerial diarahkan langsung ke antrean persetujuan `/admin/approvals`.
+- **Pembersihan Antarmuka Login (Penghapusan Mode Cepat / Akun Demo)**:
+  - Komponen tombol pintasan "Mode Cepat / Akun Demo" beserta fungsi `handleQuickDemo` di `src/app/(public)/auth/login/page.tsx` telah dihapus sepenuhnya dari antarmuka login SSO. Form login kini murni mengandalkan input kredensial resmi civitas kampus, sementara data akun di database PostgreSQL tetap utuh tanpa perubahan.
+- **Hasil Verifikasi**:
+  - Typecheck Frontend (`npx tsc --noEmit`): LULUS (0 error).
+  - Typecheck Backend (`npx tsc --noEmit`): LULUS (0 error).
+  - Build Backend (`nest build`): LULUS (exit code 0).
+  - Test Suite Keamanan & Alur Bisnis (`scratch/test-security-audit-fixes.js`): 8/8 LULUS.
+
