@@ -167,7 +167,7 @@ function LoginFormContent() {
       });
 
       if (data.accessToken) {
-        setAuthToken(data.accessToken);
+        setAuthToken(data.accessToken, data.user?.role);
       }
       if (data.user) {
         setCurrentUser(data.user);
@@ -176,8 +176,14 @@ function LoginFormContent() {
 
       setIsLoading(false);
 
-      // Redirect ke halaman tujuan
-      if (redirectUrl) {
+      // Keamanan: Validasi redirectUrl untuk mencegah Open Redirect Vulnerability
+      const isSafeRedirect =
+        Boolean(redirectUrl) &&
+        redirectUrl.startsWith('/') &&
+        !redirectUrl.startsWith('//') &&
+        !redirectUrl.includes('\\');
+
+      if (isSafeRedirect) {
         const targetParams = new URLSearchParams();
         if (prefilledRoomId) targetParams.append('roomId', prefilledRoomId);
         if (prefilledDate) targetParams.append('date', prefilledDate);
@@ -211,7 +217,6 @@ function LoginFormContent() {
       });
     }
   };
-
 
   return (
     <div className="relative flex min-h-[calc(100vh-140px)] items-center justify-center bg-[#f5f8f6] p-4 py-12 dark:bg-[#0b1120]">

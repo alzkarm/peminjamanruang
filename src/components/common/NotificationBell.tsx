@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bell, Clock, ArrowRight, CheckCheck, Inbox } from 'lucide-react';
+import { Bell, ArrowRight, CheckCheck, Inbox } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 
 function timeAgo(iso: string): string {

@@ -40,17 +40,17 @@ enum ActivityType {
 }
 
 model User {
-  id                 String           @id @default(uuid())
-  username           String           @unique
+  id                 String   @id @default(uuid())
+  username           String   @unique
   passwordHash       String?
   fullName           String
   email              String?
   unitName           String
-  role               Role             @default(USER)
-  isActive           Boolean          @default(true)
-  mustChangePassword Boolean          @default(false)
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
+  role               Role     @default(USER)
+  isActive           Boolean  @default(true)
+  mustChangePassword Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   bookings           Booking[]
   approvals          ApprovalLog[]
